@@ -158,7 +158,7 @@ function objInput(o){const I=info(o),r=I.r,P=PC[I.p],p='o:'+o.id+':',sc=dayScore
  else{const v=getV(p+'y');w=`<div class="seg" style="--c:${P.c}"><button data-yn="${p}y|1" class="${v===true?'on':''}">Oui</button><button data-yn="${p}y|0" class="${v===false?'on':''}">Non</button>${typeof v==='boolean'?`<button class="ghost small" data-yn="${p}y|">Effacer</button>`:''}</div>`}
  return `<div class="f" style="--c:${P.c}"><p><span class="dot"></span> ${esc(I.t)} <span class="mut small">· ${o.who==='avs'?'⟦A⟧':'⟦E⟧'}</span></p><div class="h">${esc(I.c)} <b class="rule">100/100 si ${esc(ruleTxt(r).replace(/^Réussi si /,''))}</b></div>${w}${isNum(sc)?`<span class="dsc" style="background:${scCol(sc)}">Note du jour : ${sc}/100</span>`:sc==='na'?'<div class="res mut">Pas d’occasion aujourd’hui (ne compte pas)</div>':''}</div>`}
 
-/* ---- journal des saisies (vu par Papa) ---- */
+/* ---- journal des saisies (chacun voit celles de l'autre) ---- */
 const FL={};Object.values(F).flat().forEach(f=>{if(f.t==='pair'){FL[f.k+'.n']=[f.l+' – '+f.a.toLowerCase()];FL[f.k+'.ok']=[f.l+' – '+f.b.toLowerCase()]}else FL[f.k]=[f.l,f.o,f.u]});
 Object.assign(FL,{pres:['Présence',PRES],ok:['Carnet – une réussite'],ko:['Carnet – une difficulté'],som:['Sommeil',null,'h'],dm:['Devoirs à la maison',[['all','Tout'],['part','En partie'],['none','Non'],['x','Pas de devoirs']]],mc:['Remarque maison']});
 const fv=(v,o,u)=>v===null||v===undefined?'effacé':typeof v==='boolean'?(v?'Oui':'Non'):o?((o.find(x=>x[0]===v)||[])[1]||v):typeof v==='string'?'« '+(v.length>90?v.slice(0,90)+'…':v)+' »':v+(u?' '+u:'');
@@ -173,34 +173,36 @@ function describe(r){const p=r.patch||{},L=[],dn=d=>fr(d,{weekday:'long',day:'nu
    else{const f=FL[k]||[k];lab=f[0];val=fv(v,f[1],f[2])}
    L.push([d+':'+k,`${dn(d)} · ${lab} : ${val}`,d])});
   if(p.cAvs!==undefined)L.push([r.doc_id+':cAvs',`Commentaire du bilan, semaine ${weekNo(r.doc_id)} : ${fv(p.cAvs)}`,null]);
+  if(p.cParent!==undefined)L.push([r.doc_id+':cParent',`Commentaire de Papa, semaine ${weekNo(r.doc_id)} : ${fv(p.cParent)}`,null]);
  }else if(r.collection==='objectifs'){const o=S.objs[r.doc_id],t=o&&(o.bank in bankOf(o))?info(o).t:'Objectif';
   if(p.bank&&p.start)L.push([r.doc_id+':new','Objectif tiré : '+t,null]);
   else{if(p.days)for(const d in p.days){const x=p.days[d];for(const k in x)L.push([r.doc_id+':'+d+':'+k,`${dn(d)} · ${t} – ${({n:'occasions',ok:'réussites',c:'nombre',y:'réponse'})[k]||k} : ${fv(x[k])}`,d])}
    if(p.weeks!==undefined)L.push([r.doc_id+':w',`${t} : durée passée à ${p.weeks} semaine${p.weeks>1?'s':''}`,null]);
    if(p.closedAt!==undefined)L.push([r.doc_id+':c',`${t} : ${p.closedAt?'marqué acquis':'validation annulée'}`,null])}}
  return L}
-const xRows=()=>S.jr.filter(r=>r.role==='avs');
+const other=()=>S.role==='parent'?'avs':'parent',OL=()=>S.role==='parent'?'⟦A⟧':'Papa';
+const xRows=()=>S.jr.filter(r=>r.role===other());
 const hm=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 let VU='';try{VU=localStorage.getItem('jrVu')||''}catch(e){}
-const unseen=()=>S.role==='parent'?xRows().filter(r=>new Date(r.at)>new Date(VU||0)).length:0;
+const unseen=()=>xRows().filter(r=>new Date(r.at)>new Date(VU||0)).length;
 function xDay(d){let n=new Set(),last=null;xRows().forEach(r=>describe(r).forEach(([k,,dd])=>{if(dd===d){n.add(k);if(!last||new Date(r.at)>new Date(last))last=r.at}}));return{n:n.size,last}}
 function vSaisies(){
  const mk=S.wk,rows=xRows();
  const over=wdays(mk).map((d,i)=>{const x=DD(d),o=xDay(d),v=x.valid;
-  const st=v?`✓ Validée par ${v.by==='avs'?'⟦A⟧':'Papa'} à ${hm(v.at)}`:o.n?'Remplie en partie, pas encore validée':d>TODAY?'À venir':x.pres==='a'?'Absent':x.pres==='f'?'Pas cours':'Rien saisi par ⟦A⟧';
+  const st=v?`✓ Validée par ${v.by==='avs'?'⟦A⟧':'Papa'} à ${hm(v.at)}`:o.n?'Remplie en partie, pas encore validée':d>TODAY?'À venir':x.pres==='a'?'Absent':x.pres==='f'?'Pas cours':'Rien saisi par '+OL();
   return `<tr><td>${DAYN[i]} ${parse(d).getDate()}</td><td>${st}</td><td class="n">${o.n}</td><td>${o.last?esc(new Date(o.last).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})):'–'}</td><td><button class="ghost small" data-open="${d}">Voir la fiche</button></td></tr>`}).join('');
  const seen=new Set(),feed=[];for(const r of rows){for(const[k,t]of describe(r)){if(seen.has(k))continue;seen.add(k);feed.push([r.at,t])}if(feed.length>=120)break}
  let fh='',cur='';feed.forEach(([at,t])=>{const day=new Date(at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});if(day!==cur){if(cur)fh+='</ul>';fh+=`<h3 style="margin:16px 0 4px">${esc(day)}</h3><ul class="feed">`;cur=day}fh+=`<li><time>${hm(at)}</time><span>${esc(t)}</span></li>`});if(cur)fh+='</ul>';
- const out=wkNav()+`<h2>Ce que ⟦A⟧ a enregistré</h2><p class="mut">Mis à jour en direct : chaque réponse de ⟦A⟧ apparaît ici quelques secondes après sa saisie. Une pastille rouge sur l’onglet indique les nouvelles saisies depuis votre dernière visite.</p>
- <div class="card sec"><h3>Fiches de la semaine ${weekNo(mk)}</h3><div class="tw"><table class="stack"><thead><tr><th>Jour</th><th>État de la fiche</th><th>Réponses de ⟦A⟧</th><th>Dernière saisie</th><th></th></tr></thead><tbody>${over}</tbody></table></div></div>
- <div class="card sec"><h3>Dernières saisies de ⟦A⟧</h3><p class="small mut">Pour chaque réponse, la dernière valeur entrée et son heure.</p>${fh||'<p class="mut">Aucune saisie de ⟦A⟧ pour l’instant. Le relevé démarre le 15 décembre 2026 : les saisies plus anciennes restent visibles dans les fiches, sans l’heure.</p>'}</div>`;
+ const out=wkNav()+`<h2>Ce que ${OL()} a enregistré</h2><p class="mut">Mis à jour en direct : chaque réponse de ${OL()} apparaît ici quelques secondes après sa saisie. Une pastille rouge sur l’onglet indique les nouvelles saisies depuis votre dernière visite.</p>
+ <div class="card sec"><h3>Fiches de la semaine ${weekNo(mk)}</h3><div class="tw"><table class="stack"><thead><tr><th>Jour</th><th>État de la fiche</th><th>Réponses de ${OL()}</th><th>Dernière saisie</th><th></th></tr></thead><tbody>${over}</tbody></table></div></div>
+ <div class="card sec"><h3>Dernières saisies de ${OL()}</h3><p class="small mut">Pour chaque réponse, la dernière valeur entrée et son heure.</p>${fh||`<p class="mut">Aucune saisie de ${OL()} pour l’instant. Le relevé démarre le 15 décembre 2026 : les saisies plus anciennes restent visibles dans les fiches, sans l’heure.</p>`}</div>`;
  VU=new Date().toISOString();try{localStorage.setItem('jrVu',VU)}catch(e){}
  return out}
 
 /* ---- vues ---- */
 const TABS=[['jour','Fiche du jour'],['obj','Objectifs'],['bilan','Bilan du vendredi'],['saisies','Saisies de ⟦A⟧'],['guide','Guide AESH'],['reglages','Réglages']];
 function renderChrome(){
- const nb=unseen();document.getElementById('tabs').innerHTML=T(TABS.filter(([k])=>k!=='saisies'||S.role==='parent').map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${n}${k==='saisies'&&nb&&S.tab!=='saisies'?`<span class="nb">${nb>99?'99+':nb}</span>`:''}</button>`).join(''));
+ const nb=unseen();document.getElementById('tabs').innerHTML=T(TABS.map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${k==='saisies'?'Saisies de '+OL():n}${k==='saisies'&&nb&&S.tab!=='saisies'?`<span class="nb">${nb>99?'99+':nb}</span>`:''}</button>`).join(''));
  document.getElementById('role').innerHTML=`<div class="who"><span>Connecté : <b>${S.role==='avs'?'⟦A⟧ (AESH)':'Papa'}</b></span><button data-logout="1">Se déconnecter</button></div>`;
 }
 function countdown(){
@@ -215,7 +217,7 @@ function vJour(){
  const d=S.day,dd=DD(d),pr=dd.pres,objs=objsIn(S.wk);
  const pick=`<div class="daypick">${wdays(S.wk).map((x,i)=>{const p=DD(x).pres;return `<button data-day="${x}" class="${x===d?'on':''}">${DAYN[i]} ${parse(x).getDate()}<i>${DD(x).valid?'✓ validé':p==='a'?'Absent':p==='f'?'Pas cours':p?'● en cours':x>TODAY?'':'à remplir'}</i></button>`}).join('')}</div>`;
  let h=wkNav()+pick+`<h2>${esc(fr(d,{weekday:'long',day:'numeric',month:'long'}))}</h2>`+(dd.valid?`<p><span class="vok">✓ Fiche validée</span> <span class="small mut">le ${esc(new Date(dd.valid.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))} par ${dd.valid.by==='avs'?'⟦A⟧':'Papa'}</span></p>`:'<p class="small mut">Chaque réponse s’enregistre dès que vous la touchez. Validez la fiche en bas de page quand elle est complète.</p>');
- if(S.role==='parent'){const o=xDay(d);h+=`<div class="xban"><span>${o.n?`⟦A⟧ a rempli <b>${o.n}</b> réponse${o.n>1?'s':''} sur cette fiche · dernière saisie à <b>${hm(o.last)}</b>`:'⟦A⟧ n’a encore rien saisi sur cette fiche.'}</span><button class="ghost small" data-tab="saisies">Voir ses saisies</button></div>`}
+ {const o=xDay(d);h+=`<div class="xban"><span>${o.n?`${OL()} a rempli <b>${o.n}</b> réponse${o.n>1?'s':''} sur cette fiche · dernière saisie à <b>${hm(o.last)}</b>`:OL()+' n’a encore rien saisi sur cette fiche.'}</span><button class="ghost small" data-tab="saisies">Voir ses saisies</button></div>`}
  if(d>TODAY)h+=`<div class="note">Ce jour n'est pas encore passé.</div>`;
  h+=`<div class="card"><div class="f"><p>Présence de ⟦E⟧</p><div class="h">« Pas cours » et « Absent » ne comptent pas dans les scores : la courbe ne chute pas pendant les vacances.</div>${seg('d:pres',PRES)}</div></div>`;
  if(pr==='j'||pr==='d'){
@@ -366,7 +368,6 @@ function render(){
  renderChrome();countdown();if(document.getElementById('role'))document.getElementById('role').innerHTML=T(document.getElementById('role').innerHTML);const v=document.getElementById('view'),ae=document.activeElement;
  if(ae&&v.contains(ae)&&/TEXTAREA|INPUT/.test(ae.tagName)&&ae.type!=='range'){S.dirty=true;return}
  if(!S.loaded){v.innerHTML='<p class="mut">Chargement du suivi partagé…</p>';return}
- if(S.tab==='saisies'&&S.role!=='parent')S.tab='jour';
  const html={jour:vJour,obj:vObj,bilan:vBilan,saisies:vSaisies,guide:vGuide,reglages:vReg}[S.tab]();
  document.getElementById('h1').textContent=PROF.enfant?PROF.enfant+' avance, jour après jour':'Suivi scolaire';document.getElementById('hsub').textContent=PROF.nom?`${PROF.nom} · ${PROF.classe} · ${PROF.ecole} · AESH : ${PROF.aesh}`:'';
  v.innerHTML=T((S.stale?'<div class="note">Les données partagées ne répondent pas encore : ce qui s’affiche peut être en retard.</div>':'')+(S.db?'':'<div class="note">Hors connexion : rien n’est enregistré.</div>')+html);
@@ -440,7 +441,7 @@ function apply(row){const{collection:c,id:i,data:d}=row;
  else if(c==='evals'){S.evals[i]=d;evExists[i]=true}}
 async function loadAll(){const{data,error}=await SB.from('docs').select('collection,id,data');if(error)throw error;
  S.objs={};S.evals={};data.forEach(apply);
- if(S.role==='parent'){const{data:j,error:je}=await SB.from('journal').select('id,at,role,collection,doc_id,patch').order('at',{ascending:false}).limit(1500);if(!je)S.jr=j}if(!S.start)S.start=CUR;for(const k in AG)delete AG[k];S.stale=false;S.loaded=true;render()}
+ {const{data:j,error:je}=await SB.from('journal').select('id,at,role,collection,doc_id,patch').order('at',{ascending:false}).limit(1500);if(!je)S.jr=j}if(!S.start)S.start=CUR;for(const k in AG)delete AG[k];S.stale=false;S.loaded=true;render()}
 async function boot(){
  const{data:{session}}=await SB.auth.getSession();if(!session){lock(true);return}
  const{data:m,error:me}=await SB.from('membres').select('role').eq('user_id',session.user.id).maybeSingle();
@@ -448,8 +449,8 @@ async function boot(){
  S.role=m.role;S.db=DBA;lock(false);
  try{await loadAll()}catch(e){S.stale=true;S.loaded=true;render()}
  SB.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},pl=>{if(pl.new&&pl.new.collection){apply(pl.new);for(const k in AG)delete AG[k];render()}})
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'journal'},pl=>{const r=pl.new;if(S.role!=='parent'||!r||S.jr.some(x=>x.id===r.id))return;r.at=String(r.at).replace(' ','T').replace(/([+-]\d\d)$/,'$1:00');S.jr.unshift(r);
-  if(r.role==='avs'){const t=describe(r)[0];if(t)flash(TP('⟦A⟧ vient d’enregistrer : ')+t[1])}render()}).subscribe();
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'journal'},pl=>{const r=pl.new;if(!r||S.jr.some(x=>x.id===r.id))return;r.at=String(r.at).replace(' ','T').replace(/([+-]\d\d)$/,'$1:00');S.jr.unshift(r);
+  if(r.role===other()){const t=describe(r)[0];if(t)flash(TP(OL()+' vient d’enregistrer : ')+t[1])}render()}).subscribe();
  setInterval(()=>{if(document.visibilityState==='visible')loadAll().catch(()=>{S.stale=true})},60000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAll().catch(()=>{})});
 }
