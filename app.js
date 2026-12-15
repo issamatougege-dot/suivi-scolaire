@@ -15,6 +15,9 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .oa{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px}.dur{display:flex;gap:6px;align-items:center}
 .howto{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0;padding:0;list-style:none}
 .howto li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px}.howto b{display:block}
+.big{font-size:26px;font-weight:900;line-height:1}.big small{font-size:14px;color:var(--mut);font-weight:700}
+.days li.sc{color:#fff;border-color:transparent!important}.days li strong{font-size:16px}
+.dsc{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;color:#fff;font-weight:800;font-size:15px}
 `}));
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,15 +51,20 @@ const ruleTxt=r=>r.t==='r'?`Réussi si au moins ${Math.round(r.r*100)} % (${r.b.
 const wkTxt=r=>r.wk?` Objectif de la semaine : ${r.wk} jours réussis.`:' Objectif de la semaine : 60 % des jours notés réussis.';
 const activeIn=(o,mk)=>o.start<=mk&&mk<addD(o.start,7*o.weeks)&&!(o.closedAt&&o.closedAt<mk);
 const objsIn=(mk,who)=>Object.values(S.objs).filter(o=>(!who||o.who===who)&&(o.bank in bankOf(o))&&activeIn(o,mk)).sort((a,b)=>a.start<b.start?-1:1);
-function dayStat(o,d){const r=info(o).r,v=o.days?.[d];if(!v||typeof v!=='object')return null;
- if(r.t==='r'){if(!isNum(v.n))return null;if(v.n===0)return'na';return v.n>=r.m&&(v.ok||0)/v.n>=r.r-1e-9?'ok':'ko'}
- if(r.t==='c'){if(!isNum(v.c))return null;return v.c>=r.m?'ok':'ko'}
- if(r.t==='x'){if(!isNum(v.c))return null;return v.c<=r.m?'ok':'ko'}
- if(typeof v.y!=='boolean')return null;return v.y?'ok':'ko'}
+function dayRaw(o,d){const r=info(o).r,v=o.days?.[d];if(!v||typeof v!=='object')return null;
+ if(r.t==='r'){if(!isNum(v.n))return null;if(v.n===0)return'na';const ok=Math.min(v.ok||0,v.n);return Math.min(1,(ok/v.n)/r.r)*Math.min(1,v.n/r.m)}
+ if(r.t==='c'){if(!isNum(v.c))return null;return Math.min(1,v.c/r.m)}
+ if(r.t==='x'){if(!isNum(v.c))return null;return Math.max(0,1-.34*Math.max(0,v.c-r.m))}
+ if(typeof v.y!=='boolean')return null;return v.y?1:0}
+function dayScore(o,d){const x=dayRaw(o,d);return isNum(x)?Math.round(x*100):x}
+function dayStat(o,d){const x=dayRaw(o,d);if(x===null||x==='na')return x;return x>=.9999?'ok':'ko'}
+function weekScore(o,mk){const r=info(o).r,sc=wdays(mk).map(d=>dayScore(o,d)).filter(isNum);if(!sc.length)return null;if(r.wk)return Math.min(100,Math.round(wdays(mk).filter(d=>dayStat(o,d)==='ok').length/r.wk*100));return Math.round(sc.reduce((a,b)=>a+b,0)/sc.length)}
+function totalScore(o){const ws=[];for(let m=o.start;m<addD(o.start,7*o.weeks)&&m<=CUR;m=addD(m,7)){const x=weekScore(o,m);if(x!==null)ws.push(x)}return ws.length?Math.round(ws.reduce((a,b)=>a+b,0)/ws.length):null}
+const scCol=x=>!isNum(x)?'var(--mut)':x>=80?'var(--ok)':x>=50?'var(--mid)':'var(--ko)';
 function wkStat(o,mk){let ok=0,ko=0;wdays(mk).forEach(d=>{const s=dayStat(o,d);if(s==='ok')ok++;else if(s==='ko')ko++});return{ok,ko}}
 const weekTarget=o=>info(o).r.wk||3;
 const weekOver=mk=>TODAY>addD(mk,4);
-function status(o,mk){if(o.closedAt===mk)return'done';const w=wkStat(o,mk),t=weekTarget(o);if(w.ok>=t)return'good';if(!w.ok&&!w.ko)return'none';return weekOver(mk)?'weak':'prog'}
+function status(o,mk){if(o.closedAt===mk)return'done';const x=weekScore(o,mk);if(x===null)return'none';if(x>=80)return'good';return weekOver(mk)?'weak':'prog'}
 function okTotal(o){let ok=0;for(const d in o.days||{})if(dayStat(o,d)==='ok')ok++;return ok}
 const STN={done:['Validé','var(--ok)'],good:['Semaine réussie','var(--p4)'],prog:['En cours','var(--mid)'],weak:['À renforcer','var(--ko)'],none:['Pas encore noté','var(--grey)']};
 
@@ -119,8 +127,16 @@ function draw(mk,who){
 
 /* ---- composants ---- */
 const getV=path=>{if(path.startsWith('o:')){const[,id,k]=path.split(':');return S.objs[id]?.days?.[S.day]?.[k]}return gp(DD(S.day),path.slice(2))};
-function setV(path,v){if(path.startsWith('o:')){const[,id,k]=path.split(':');saveObj(id,{days:{[S.day]:{[k]:v}}})}else{setDay(S.day,path.slice(2),v);render()}}
-const stp=(path,u)=>{const v=getV(path),id='n-'+path.replace(/[^a-z0-9]/gi,'-');return `<div class="stp"><button data-st="${path}|-1" aria-label="Moins">−</button><input id="${id}" data-num="${path}" type="number" inputmode="numeric" min="0" max="999" value="${isNum(v)?v:''}" placeholder="–"><button data-st="${path}|1" aria-label="Plus">+</button>${u?`<span class="mut small">${esc(u)}</span>`:''}</div>`};
+function setV(path,v){
+ if(path.startsWith('o:')){const[,id,k]=path.split(':'),cur=S.objs[id]?.days?.[S.day]||{};if(isNum(v))v=Math.min(100,v);const p={[k]:v};
+  if(k==='ok'&&isNum(v)&&isNum(cur.n)&&v>cur.n){p.ok=cur.n;flash('Les réussites ne peuvent pas dépasser les occasions.')}
+  if(k==='n'&&isNum(v)&&isNum(cur.ok)&&cur.ok>v)p.ok=v;
+  saveObj(id,{days:{[S.day]:p}});return}
+ const pp=path.slice(2),dd=DD(S.day);let patch=nest(pp,v);
+ if(pp.endsWith('.ok')&&isNum(v)){const n=gp(dd,pp.slice(0,-3)+'.n');if(isNum(n)&&v>n){patch=nest(pp,n);flash('Les réussites ne peuvent pas dépasser le total.')}}
+ if(pp.endsWith('.n')&&isNum(v)){const ok=gp(dd,pp.slice(0,-2)+'.ok');if(isNum(ok)&&ok>v)patch=nest(pp.slice(0,-2),{n:v,ok:v})}
+ saveEval(mondayOf(parse(S.day)),{days:{[S.day]:patch}});render()}
+const stp=(path,u)=>{const v=getV(path),id='n-'+path.replace(/[^a-z0-9]/gi,'-');return `<div class="stp"><button data-st="${path}|-1" aria-label="Moins">−</button><input id="${id}" data-num="${path}" type="number" inputmode="numeric" min="0" max="${path.startsWith('o:')?100:999}" value="${isNum(v)?v:''}" placeholder="–"><button data-st="${path}|1" aria-label="Plus">+</button>${u?`<span class="mut small">${esc(u)}</span>`:''}</div>`};
 const seg=(path,opts,c)=>{const v=getV(path);return `<div class="seg" ${c?`style="--c:${c}"`:''}>${opts.map(([k,l])=>`<button data-ch="${path}|${k}" class="${v===k?'on':''}">${esc(l)}</button>`).join('')}${v?`<button class="ghost small" data-ch="${path}|">Effacer</button>`:''}</div>`};
 function pairW(path,a,b,pn,pk){pn=pn||path+'.n';pk=pk||path+'.ok';const n=getV(pn),ok=getV(pk);return `<div class="pair"><div><span>${esc(a)}</span>${stp(pn)}</div><div><span>${esc(b)}</span>${stp(pk)}</div></div>${isNum(n)&&isNum(ok)&&ok>n?`<div class="warn">Incohérent : ${esc(b.toLowerCase())} (${ok}) dépasse ${esc(a.toLowerCase())} (${n}).</div>`:isNum(n)&&n>0&&isNum(ok)?`<div class="res mut">${ok} sur ${n} = ${Math.round(ok/n*100)} %</div>`:''}`}
 function field(f,c){const p='d:'+f.k;let w;
@@ -130,11 +146,11 @@ function field(f,c){const p='d:'+f.k;let w;
  if(f.k==='crid'){const c2=getV('d:cri'),dd=getV('d:crid');if(isNum(dd)&&dd>0&&!(isNum(c2)&&c2>0))extra=`<div class="warn">Incohérent : une durée est notée mais aucune crise.</div>`}
  if(f.k==='calm'){const c2=getV('d:cri'),pa=getV('d:pau'),ca=getV('d:calm');if(isNum(ca)&&ca>(c2||0)+(pa||0)+3)extra=`<div class="warn">À vérifier : beaucoup de retours au calme pour peu de crises ou de pauses.</div>`}
  return `<div class="f"><p>${esc(f.l)}</p><div class="h">${esc(f.h)}</div>${w}${extra}</div>`}
-function objInput(o){const I=info(o),r=I.r,P=PC[I.p],p='o:'+o.id+':',st=dayStat(o,S.day);
+function objInput(o){const I=info(o),r=I.r,P=PC[I.p],p='o:'+o.id+':',sc=dayScore(o,S.day);
  let w;if(r.t==='r')w=pairW('',r.a,r.b,p+'n',p+'ok');
  else if(r.t==='c'||r.t==='x')w=stp(p+'c',r.u);
  else{const v=getV(p+'y');w=`<div class="seg" style="--c:${P.c}"><button data-yn="${p}y|1" class="${v===true?'on':''}">Oui</button><button data-yn="${p}y|0" class="${v===false?'on':''}">Non</button>${typeof v==='boolean'?`<button class="ghost small" data-yn="${p}y|">Effacer</button>`:''}</div>`}
- return `<div class="f" style="--c:${P.c}"><p><span class="dot"></span> ${esc(I.t)} <span class="mut small">· ${o.who==='avs'?'⟦A⟧':'⟦E⟧'}</span></p><div class="h">${esc(I.c)} <b class="rule">${esc(ruleTxt(r))}</b></div>${w}${st?`<div class="res" style="color:${st==='ok'?'var(--ok)':st==='ko'?'var(--ko)':'var(--mut)'}">${st==='ok'?'✓ Réussi aujourd’hui':st==='ko'?'✗ Pas encore réussi aujourd’hui':'Pas d’occasion aujourd’hui (ne compte pas)'}</div>`:''}</div>`}
+ return `<div class="f" style="--c:${P.c}"><p><span class="dot"></span> ${esc(I.t)} <span class="mut small">· ${o.who==='avs'?'⟦A⟧':'⟦E⟧'}</span></p><div class="h">${esc(I.c)} <b class="rule">100/100 si ${esc(ruleTxt(r).replace(/^Réussi si /,''))}</b></div>${w}${isNum(sc)?`<span class="dsc" style="background:${scCol(sc)}">Note du jour : ${sc}/100</span>`:sc==='na'?'<div class="res mut">Pas d’occasion aujourd’hui (ne compte pas)</div>':''}</div>`}
 
 /* ---- vues ---- */
 const TABS=[['jour','Fiche du jour'],['obj','Objectifs'],['bilan','Bilan du vendredi'],['guide','Guide AESH'],['reglages','Réglages']];
@@ -171,25 +187,28 @@ function vJour(){
  return h;
 }
 function objCard(o){
- const I=info(o),P=PC[I.p],mk=S.wk,t=weekTarget(o),w=wkStat(o,mk),st=status(o,mk);
- const wi=Math.min(o.weeks,Math.max(1,Math.round((parse(mk)-parse(o.start))/6048e5)+1)),end=addD(o.start,7*o.weeks-3),okAll=okTotal(o),tgtAll=t*o.weeks;
+ const I=info(o),P=PC[I.p],mk=S.wk,st=status(o,mk),ws=weekScore(o,mk),ts=totalScore(o);
+ const wi=Math.min(o.weeks,Math.max(1,Math.round((parse(mk)-parse(o.start))/6048e5)+1)),end=addD(o.start,7*o.weeks-3);
  const crit=ruleTxt(I.r).replace(/^Réussi si /,''),critTxt=crit.charAt(0).toUpperCase()+crit.slice(1);
- const days=wdays(mk).map((d,i)=>{const s=dayStat(o,d),pr=DD(d).pres,ab=pr==='a'||pr==='f';const[c,l]=s==='ok'?['d-ok','Réussi']:s==='ko'?['d-ko','Non réussi']:s==='na'?['d-na','Pas d’occasion']:ab?['d-ab',pr==='a'?'Absent':'Pas cours']:d>TODAY?['d-fu','À venir']:['d-nn','Non noté'];return `<li class="${c}"><b>${DAYN[i]}</b><span>${l}</span></li>`}).join('');
+ const days=wdays(mk).map((d,i)=>{const x=dayScore(o,d),pr=DD(d).pres,ab=pr==='a'||pr==='f';
+  if(isNum(x))return `<li class="sc" style="background:${scCol(x)}"><b>${DAYN[i]}</b><strong>${x}</strong></li>`;
+  const[c,l]=x==='na'?['d-na','Pas d’occasion']:ab?['d-ab',pr==='a'?'Absent':'Pas cours']:d>TODAY?['d-fu','À venir']:['d-nn','Non noté'];return `<li class="${c}"><b>${DAYN[i]}</b><span>${l}</span></li>`}).join('');
  const segs=Array.from({length:o.weeks},(_,k)=>`<i class="${k+1<wi?'past':k+1===wi?'now':''}"></i>`).join('');
  return `<article class="card obj" style="--c:${P.c}">
  <div class="oh"><span class="tag" style="background:${P.c}">${P.n}</span><span class="badge" style="--b:${STN[st][1]}">${STN[st][0]}</span></div>
  <h3 style="margin:0">${esc(I.t)}</h3><p class="oc">${esc(I.c)}</p>
- <div class="crit"><b>Une journée est réussie si…</b>${esc(critTxt)}</div>
- <div class="ob"><div class="obh"><b>Cette semaine</b><span><b>${w.ok}</b> jour${w.ok>1?'s':''} réussi${w.ok>1?'s':''} sur <b>${t}</b> visés</span></div>
- <div class="meter" role="img" aria-label="${w.ok} jours réussis sur ${t} visés"><i style="width:${Math.min(100,w.ok/t*100)}%"></i></div><ul class="days">${days}</ul></div>
+ <div class="crit"><b>100/100 dans la journée si…</b>${esc(critTxt)}</div>
+ <div class="ob"><div class="obh" style="align-items:flex-end"><b>Note de la semaine</b><span class="big" style="color:${scCol(ws)}">${ws??'–'}<small> /100</small></span></div>
+ <div class="meter" role="img" aria-label="Note de la semaine ${ws??0} sur 100"><i style="width:${ws??0}%;background:${scCol(ws)}"></i></div><ul class="days">${days}</ul>
+ <div class="small mut" style="margin-top:6px">${I.r.wk?`Semaine à 100/100 avec ${I.r.wk} jours à 100.`:'Moyenne des jours notés.'} Semaine réussie à partir de 80/100.</div></div>
  <div class="ob"><div class="obh"><b>Durée prévue : ${o.weeks} semaine${o.weeks>1?'s':''}</b><span>Semaine ${wi} sur ${o.weeks} · jusqu’au ${fr(end)}</span></div><div class="segs">${segs}</div>
- <div class="obh small mut" style="margin:6px 0 0"><span>Depuis le début : ${okAll} jour${okAll>1?'s':''} réussi${okAll>1?'s':''} sur ${tgtAll} visés</span></div></div>
+ <div class="obh small mut" style="margin:6px 0 0"><span>Note moyenne depuis le début : <b style="color:${scCol(ts)}">${ts??'–'}/100</b></span></div></div>
  ${I.tip?`<div class="tip"><b>Conseil :</b> ${esc(I.tip)}</div>`:''}
  <div class="oa">${o.closedAt?`<button class="ghost" data-reopen="${o.id}">Annuler la validation</button>`:`<button class="primary" data-close="${o.id}">✓ Objectif acquis</button>`}<div class="dur"><span class="small mut">Durée</span><button data-wks="${o.id}|-1" ${o.weeks<=wi?'disabled':''} aria-label="Raccourcir d’une semaine">− 1 sem.</button><button data-wks="${o.id}|1" aria-label="Prolonger d’une semaine">+ 1 sem.</button></div></div></article>`}
 function vObj(){
  const mk=S.wk,ch=objsIn(mk,'enfant'),av=objsIn(mk,'avs');
  const drawBtn=(who,n)=>n<4?`<button class="primary" data-draw="${who}">Tirer ${4-n} objectif${4-n>1?'s':''} au hasard</button>`:'';
- return wkNav()+`<ul class="howto"><li><b>1. Le critère</b>Ce qu’il faut pour qu’une journée compte comme réussie.</li><li><b>2. Cette semaine</b>Les jours se remplissent seuls depuis la fiche du jour. La barre montre les jours réussis par rapport au nombre visé.</li><li><b>3. La durée</b>Le nombre de semaines prévu. Pas encore acquis ? « + 1 sem. ». Acquis ? « Objectif acquis ».</li></ul>
+ return wkNav()+`<ul class="howto"><li><b>1. On note dans « Fiche du jour »</b>Entrez les chiffres de la journée (+ / −). Rien à remplir ici.</li><li><b>2. Note du jour sur 100</b>Calculée automatiquement. 100/100 = le critère de l’objectif est atteint.</li><li><b>3. Note de la semaine</b>Moyenne des jours notés. 80/100 ou plus = semaine réussie. Pas encore acquis ? « + 1 sem. ».</li></ul>
  <div class="sec"><div class="grow" style="justify-content:space-between"><h2>Objectifs de ⟦E⟧</h2>${drawBtn('enfant',ch.length)}</div><div class="grid">${ch.map(objCard).join('')||'<p class="mut">Aucun objectif cette semaine.</p>'}</div></div>
  <div class="sec"><div class="grow" style="justify-content:space-between"><h2>Objectifs de ⟦A⟧ (AESH)</h2>${drawBtn('avs',av.length)}</div><div class="grid">${av.map(objCard).join('')||'<p class="mut">Aucun objectif cette semaine.</p>'}</div></div>`;
 }
@@ -229,7 +248,7 @@ function report(mk){
  L.push('','Les chiffres de la semaine :');
  rows(mk).forEach((r,i)=>{if(r[2]!=='–'){const pr=rows(p)[i][2];L.push(`  ${r[1]} : ${r[2]}${pr!=='–'?` (sem. préc. : ${pr})`:''}`)}});
  }
- const os=objsIn(mk);if(os.length){L.push('','Objectifs :');os.forEach(o=>{const w=wkStat(o,mk);L.push(`  [${o.who==='avs'?'AESH':'⟦E⟧'}] ${info(o).t} : ${STN[status(o,mk)][0]} — ${w.ok} jour(s) réussi(s), ${w.ko} non`)})}
+ const os=objsIn(mk);if(os.length){L.push('','Objectifs :');os.forEach(o=>{const w=wkStat(o,mk);L.push(`  [${o.who==='avs'?'AESH':'⟦E⟧'}] ${info(o).t} : ${weekScore(o,mk)??'–'}/100 (${STN[status(o,mk)][0]}) — ${w.ok} jour(s) à 100/100`)})}
  const ms=matStats(mk),mk2=Object.keys(ms);if(mk2.length){L.push('','Cours :');mk2.forEach(k=>{const o=ms[k];L.push(`  ${MATN[k]} : ${o.n} cours${o.wn?`, travail fait à ${Math.round(o.w/o.wn*100)} %`:''}${o.or?`, ${o.or} participation(s)`:''}${o.nt.length?`, note(s) : ${o.nt.join(' ; ')}/20`:''}${o.c.length?` — ${o.c.join(' / ')}`:''}`)})}
  const jl=ds.map((d,i)=>{const e=DD(d);return e.ok||e.ko?`  ${DAYN[i]} — ${e.ok?'réussite : '+e.ok:''}${e.ok&&e.ko?' · ':''}${e.ko?'difficulté : '+e.ko:''}`:''}).filter(Boolean);if(jl.length)L.push('','Carnet :',...jl);
  const hm=ds.map((d,i)=>{const e=DD(d);return isNum(e.som)||e.dm||e.mc?`  ${DAYN[i]} — ${isNum(e.som)?e.som+' h de sommeil':''}${e.dm?` · devoirs : ${({all:'tout',part:'en partie',none:'non',x:'pas de devoirs'})[e.dm]}`:''}${e.mc?' · '+e.mc:''}`:''}).filter(Boolean);if(hm.length)L.push('','À la maison :',...hm);
@@ -245,7 +264,7 @@ function vBilan(){
  const rp=rows(p);
  return wkNav()+`<h2 style="font-size:clamp(24px,4vw,34px);line-height:1.1">${esc(title)}</h2><p class="mut">${A.days} jour${A.days>1?'s':''} de classe renseigné${A.days>1?'s':''} sur 5. Tous les pourcentages sont calculés à partir des chiffres de la fiche du jour.</p>
  <div class="kpis sec"><div class="card kpi"><span class="mut">Score global</span><b>${pct(A.G)??'–'}${A.G!==null?' %':''}</b>${dlt(pct(A.G),pct(B.G))}</div>
- <div class="card kpi"><span class="mut">Objectifs réussis ou en bonne voie</span><b>${good}/${os.length}</b></div>
+ <div class="card kpi"><span class="mut">Objectifs à 80/100 ou plus</span><b>${good}/${os.length}</b></div>
  <div class="card kpi"><span class="mut">Minutes seul en classe</span><b>${A.seul??'–'}</b>${dlt(A.seul,B.seul,'min')}</div>
  <div class="card kpi"><span class="mut">Crises</span><b>${A.cri??'–'}</b>${dlt(A.cri,B.cri,'',true)}</div></div>
  <div class="two sec"><div class="card"><h3>Les 5 pôles : cette semaine et la précédente</h3>
