@@ -1,0 +1,146 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Suivi scolaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f8f7,#0d1b1e);--card:light-dark(#ffffff,#152a2e);--ink:light-dark(#10292e,#e8f1ef);--mut:light-dark(#5b7076,#9db3b0);
+--line:light-dark(#dce6e4,#24403f);--hd:light-dark(#0f4c5c,#0a3540);--hdink:#f2fbf8;--acc:#f4a259;--acc2:light-dark(#fff3e2,#3a2a14);
+--p1:#2a9d8f;--p2:#6a4c93;--p3:#e76f51;--p4:#3a86ff;--p5:#e9a31b;--ok:#2a9d8f;--mid:#e9a31b;--ko:#e76f51;--grey:light-dark(#c9d5d3,#3b5553)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:var(--hd);color:var(--hdink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 24px)!important}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:900}
+h2{font-size:22px;margin:0 0 10px;font-weight:900}
+h3{font-size:18px;margin:0 0 8px;font-weight:800}
+.sub{opacity:.85;margin:0}
+.hrow{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.count{background:var(--acc);color:#2b1700;border-radius:16px;padding:12px 16px;font-weight:800;min-width:220px}
+.count b{display:block;font-size:26px;line-height:1.1}
+.role{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.role button{background:transparent;border:2px solid #ffffff55;color:var(--hdink)}
+.role button.on{background:#fff;color:var(--hd);border-color:#fff}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--card);z-index:6}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;max-width:1100px;margin:0 auto;padding:8px 0}
+nav button{flex:none;background:transparent;border:0;color:var(--mut);font-weight:800}
+nav button.on{background:var(--acc2);color:var(--ink)}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.primary{background:var(--hd);color:#fff;border-color:var(--hd)}
+.ghost{border-color:transparent;background:transparent}
+textarea,input{font:inherit;font-size:16px;width:100%;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.mut{color:var(--mut)}.small{font-size:14px}
+.wk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.wk strong{font-size:20px}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;color:#fff}
+.obj{border-left:6px solid var(--c);display:flex;flex-direction:column;gap:10px}
+.rule{font-size:14px;font-weight:800;color:var(--c)}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.strip span{display:flex;flex-direction:column;align-items:center;border-radius:10px;padding:4px 0;font-size:13px;background:var(--bg);border:1px solid var(--line)}
+.strip b{font-size:18px;line-height:1.2}
+.s-ok{background:var(--ok)!important;color:#fff;border-color:var(--ok)!important}.s-ko{background:var(--ko)!important;color:#fff;border-color:var(--ko)!important}.s-na{opacity:.7}
+.gauge{height:14px;border-radius:99px;background:var(--grey);position:relative;overflow:hidden}
+.gauge i{position:absolute;inset:0 auto 0 0;background:var(--c);border-radius:99px}
+.gauge u{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);opacity:.6}
+.grow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow input[type=range]{flex:1;min-width:120px;accent-color:var(--hd);padding:0;border:0}
+.tip{background:var(--acc2);border-radius:12px;padding:8px 12px;font-size:14px}
+.sec{margin-top:22px}
+.daypick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:16px}
+.daypick button{display:flex;flex-direction:column;align-items:center;padding:6px 0;line-height:1.2}
+.daypick button.on{background:var(--hd);color:#fff;border-color:var(--hd)}
+.daypick i{font-style:normal;font-size:12px;font-weight:800}
+.f{padding:12px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0}
+.f>label,.f>p{display:block;margin:0 0 4px;font-weight:800}
+.h{font-size:14px;color:var(--mut);margin:0 0 8px}
+.stp{display:flex;align-items:center;gap:6px}
+.stp button{width:48px;padding:0;font-size:22px;flex:none}
+.stp input{width:84px;text-align:center;font-weight:800;font-size:18px;flex:none}
+.pair{display:flex;flex-wrap:wrap;gap:14px 22px}
+.pair>div>span{display:block;font-size:13px;color:var(--mut);font-weight:700;margin-bottom:2px}
+.warn{color:var(--ko);font-weight:800;font-size:14px;margin-top:6px}
+.res{font-size:14px;font-weight:800;margin-top:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:6px 12px;font-size:14px}
+.seg button.on{background:var(--c,var(--hd));border-color:var(--c,var(--hd));color:#fff}
+.phd{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:6px 12px;font-size:14px}
+.chips button.on{background:var(--hd);color:#fff;border-color:var(--hd)}
+.course{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.kpis{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.kpi b{display:block;font-size:38px;line-height:1;font-weight:900}
+.up{color:var(--ok)}.down{color:var(--ko)}
+.bars .row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:8px 0}
+.bars .tr{display:flex;flex-direction:column;gap:3px}
+.bars .b{height:14px;border-radius:7px;background:var(--c)}
+.bars .b.prev{background:var(--grey);height:8px}
+.bars .v{text-align:end;font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+svg text{font-family:Nunito,system-ui,sans-serif}
+.report{white-space:pre-wrap;font-size:15px;line-height:1.6}
+.note{padding:10px 14px;border-radius:12px;background:var(--acc2);margin-bottom:14px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut)}
+td.n{text-align:end;font-weight:800;white-space:nowrap}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;padding:8px 0 8px 44px;position:relative;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:32px;height:32px;border-radius:50%;background:var(--hd);color:#fff;display:grid;place-items:center;font-weight:900}
+dl{margin:0}dt{font-weight:800;margin-top:10px}dd{margin:2px 0 0;color:var(--mut)}
+ul.clean{padding-left:20px;margin:0}ul.clean li{margin:4px 0}
+@media(max-width:600px){.bars .row{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) 3.2em}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:700}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.gauge i,.bars .b{transition:width .4s}}
+#lock{position:fixed;inset:0;z-index:20;background:var(--hd);color:var(--hdink);display:grid;place-items:center;padding:24px max(5vw,16px)}
+#lock form{width:100%;max-width:360px;text-align:center}
+#lock h2{font-size:30px;line-height:1.1;margin-bottom:6px}
+#lock input{background:#ffffff14;color:#fff;border-color:#ffffff55}
+#pinx{font-size:34px;letter-spacing:.5em;text-align:center;font-weight:900;padding:12px 0 12px .5em;margin:18px 0 10px;background:#ffffff14;color:#fff;border-color:#ffffff55}
+#lock label.k{display:flex;gap:8px;align-items:center;justify-content:center;margin:8px 0 16px;font-size:15px}
+#lock input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+#lock .primary{width:100%;background:var(--acc);color:#2b1700;border-color:var(--acc);font-size:18px}
+#lockerr{color:#ffd0c4;font-weight:800;min-height:1.5em}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.who button{background:transparent;border:2px solid #ffffff55;color:var(--hdink);min-height:40px;padding:4px 12px;font-size:14px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<div id="lock"><form id="lockf">
+ <h2>Suivi scolaire</h2><p style="margin:0;opacity:.85">Espace privé. Connectez-vous avec votre identifiant et votre mot de passe.</p>
+ <label for="ident" style="display:block;text-align:left;margin-top:18px;font-weight:800">Identifiant</label>
+ <input id="ident" autocomplete="username" autocapitalize="none" spellcheck="false" style="margin-top:4px">
+ <label for="pass" style="display:block;text-align:left;margin-top:12px;font-weight:800">Mot de passe</label>
+ <input id="pass" type="password" autocomplete="current-password" style="margin-top:4px">
+ <div id="lockerr" role="alert" style="margin-top:10px"></div>
+ <button class="primary" type="submit" id="lockbtn" style="margin-top:8px">Se connecter</button>
+ <p class="small" style="opacity:.75;margin-top:14px">Vous restez connecté sur cet appareil jusqu'à « Se déconnecter ».</p>
+</form></div>
+<header class="band"><div class="wrap">
+ <div class="hrow">
+  <div>
+   <h1 id="h1">Suivi scolaire</h1>
+   <p class="sub" id="hsub"></p>
+   <div class="role" id="role"></div>
+  </div>
+  <div class="count" id="count">Bilan du vendredi 16 h<b>…</b></div>
+ </div>
+</div></header>
+<nav><div class="scroll band" style="padding-block:0" id="tabs"></div></nav>
+<main class="band"><div class="wrap" id="view"><p class="mut">Chargement du suivi partagé…</p></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body></html>
