@@ -1,4 +1,21 @@
 {
+document.head.append(Object.assign(document.createElement('style'),{textContent:`
+.oh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;border:2px solid var(--b);background:var(--card)}
+.oc{margin:0}
+.crit{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px}.crit b{display:block;font-size:13px;color:var(--mut);margin-bottom:2px}
+.ob{border-top:1px solid var(--line);padding-top:10px}
+.obh{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:15px;margin-bottom:6px}
+.meter{height:12px;border-radius:99px;background:var(--grey);overflow:hidden}.meter i{display:block;height:100%;background:var(--c);border-radius:99px}
+.days{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.days li{display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:10px;padding:6px 2px;font-size:11px;line-height:1.2;border:1px solid var(--line)}
+.days b{font-size:13px}
+.d-ok{background:var(--ok);color:#fff;border-color:var(--ok)!important}.d-ko{background:var(--ko);color:#fff;border-color:var(--ko)!important}.d-na,.d-ab{opacity:.75}.d-fu{opacity:.5}.d-nn{border-style:dashed!important}
+.segs{display:flex;gap:4px}.segs i{flex:1;height:12px;border-radius:4px;background:var(--grey)}.segs i.past{background:var(--c);opacity:.45}.segs i.now{background:var(--c)}
+.oa{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px}.dur{display:flex;gap:6px;align-items:center}
+.howto{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0;padding:0;list-style:none}
+.howto li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px}.howto b{display:block}
+`}));
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -37,9 +54,11 @@ function dayStat(o,d){const r=info(o).r,v=o.days?.[d];if(!v||typeof v!=='object'
  if(r.t==='x'){if(!isNum(v.c))return null;return v.c<=r.m?'ok':'ko'}
  if(typeof v.y!=='boolean')return null;return v.y?'ok':'ko'}
 function wkStat(o,mk){let ok=0,ko=0;wdays(mk).forEach(d=>{const s=dayStat(o,d);if(s==='ok')ok++;else if(s==='ko')ko++});return{ok,ko}}
-function status(o,mk){if(o.closedAt===mk)return'done';const r=info(o).r,w=wkStat(o,mk);if(!w.ok&&!w.ko)return'none';if(r.wk)return w.ok>=r.wk?'good':'weak';return w.ok/(w.ok+w.ko)>=.6?'good':'weak'}
-function totalProg(o){let ok=0;for(const d in o.days||{})if(dayStat(o,d)==='ok')ok++;const tgt=info(o).r.wk?info(o).r.wk*o.weeks:Math.ceil(o.weeks*5*.6);return Math.min(1,ok/tgt)}
-const STN={done:['Atteint','var(--ok)'],good:['En bonne voie','var(--p4)'],weak:['À renforcer','var(--ko)'],none:['Non renseigné','var(--grey)']};
+const weekTarget=o=>info(o).r.wk||3;
+const weekOver=mk=>TODAY>addD(mk,4);
+function status(o,mk){if(o.closedAt===mk)return'done';const w=wkStat(o,mk),t=weekTarget(o);if(w.ok>=t)return'good';if(!w.ok&&!w.ko)return'none';return weekOver(mk)?'weak':'prog'}
+function okTotal(o){let ok=0;for(const d in o.days||{})if(dayStat(o,d)==='ok')ok++;return ok}
+const STN={done:['Validé','var(--ok)'],good:['Semaine réussie','var(--p4)'],prog:['En cours','var(--mid)'],weak:['À renforcer','var(--ko)'],none:['Pas encore noté','var(--grey)']};
 
 /* ---- scores calculés à partir des chiffres ---- */
 function agg(mk){
@@ -152,26 +171,30 @@ function vJour(){
  return h;
 }
 function objCard(o){
- const I=info(o),P=PC[I.p],mk=S.wk,elapsed=Math.min(o.weeks,Math.max(1,Math.round((parse(mk)-parse(o.start))/6048e5)+1)),prog=totalProg(o),w=wkStat(o,mk);
- const strip=wdays(mk).map((d,i)=>{const s=dayStat(o,d),ab=!present(d)&&DD(d).pres;return `<span class="${s==='ok'?'s-ok':s==='ko'?'s-ko':s==='na'?'s-na':''}">${DAYN[i]}<b>${s==='ok'?'✓':s==='ko'?'✗':s==='na'?'–':ab?'○':'·'}</b></span>`}).join('');
- return `<div class="card obj" style="--c:${P.c}">
- <div class="grow"><span class="tag" style="background:${P.c}">${P.n}</span>${o.closedAt?'<span class="tag" style="background:var(--ok)">Atteint ✓</span>':''}</div>
- <h3>${esc(I.t)}</h3><div>${esc(I.c)}</div><div class="rule">${esc(ruleTxt(I.r))}${esc(wkTxt(I.r))}</div>
- ${I.tip?`<div class="tip">Conseil AESH : ${esc(I.tip)}</div>`:''}
- <div class="strip">${strip}</div><div class="small mut">Cette semaine : ${w.ok} jour${w.ok>1?'s':''} réussi${w.ok>1?'s':''}, ${w.ko} non réussi${w.ko>1?'s':''} · ${STN[status(o,mk)][0]}</div>
- <div><div class="grow small mut" style="justify-content:space-between"><span>Progression ${Math.round(prog*100)} %</span><span>Semaine ${elapsed} sur ${o.weeks} · démarré S${weekNo(o.start)}</span></div>
- <div class="gauge" style="--c:${P.c}"><i style="width:${prog*100}%"></i><u style="left:${elapsed/o.weeks*100}%"></u></div></div>
- <div class="grow"><label class="small mut" for="dur-${o.id}">Durée</label><input type="range" min="1" max="10" value="${o.weeks}" id="dur-${o.id}" data-dur="${o.id}"><b id="durv-${o.id}">${o.weeks} sem.</b></div>
- <div class="grow"><button data-ext="${o.id}">Prolonger d'1 semaine</button>${o.closedAt?`<button class="ghost" data-reopen="${o.id}">Rouvrir</button>`:`<button class="primary" data-close="${o.id}">Objectif atteint</button>`}</div></div>`}
+ const I=info(o),P=PC[I.p],mk=S.wk,t=weekTarget(o),w=wkStat(o,mk),st=status(o,mk);
+ const wi=Math.min(o.weeks,Math.max(1,Math.round((parse(mk)-parse(o.start))/6048e5)+1)),end=addD(o.start,7*o.weeks-3),okAll=okTotal(o),tgtAll=t*o.weeks;
+ const crit=ruleTxt(I.r).replace(/^Réussi si /,''),critTxt=crit.charAt(0).toUpperCase()+crit.slice(1);
+ const days=wdays(mk).map((d,i)=>{const s=dayStat(o,d),pr=DD(d).pres,ab=pr==='a'||pr==='f';const[c,l]=s==='ok'?['d-ok','Réussi']:s==='ko'?['d-ko','Non réussi']:s==='na'?['d-na','Pas d’occasion']:ab?['d-ab',pr==='a'?'Absent':'Pas cours']:d>TODAY?['d-fu','À venir']:['d-nn','Non noté'];return `<li class="${c}"><b>${DAYN[i]}</b><span>${l}</span></li>`}).join('');
+ const segs=Array.from({length:o.weeks},(_,k)=>`<i class="${k+1<wi?'past':k+1===wi?'now':''}"></i>`).join('');
+ return `<article class="card obj" style="--c:${P.c}">
+ <div class="oh"><span class="tag" style="background:${P.c}">${P.n}</span><span class="badge" style="--b:${STN[st][1]}">${STN[st][0]}</span></div>
+ <h3 style="margin:0">${esc(I.t)}</h3><p class="oc">${esc(I.c)}</p>
+ <div class="crit"><b>Une journée est réussie si…</b>${esc(critTxt)}</div>
+ <div class="ob"><div class="obh"><b>Cette semaine</b><span><b>${w.ok}</b> jour${w.ok>1?'s':''} réussi${w.ok>1?'s':''} sur <b>${t}</b> visés</span></div>
+ <div class="meter" role="img" aria-label="${w.ok} jours réussis sur ${t} visés"><i style="width:${Math.min(100,w.ok/t*100)}%"></i></div><ul class="days">${days}</ul></div>
+ <div class="ob"><div class="obh"><b>Durée prévue : ${o.weeks} semaine${o.weeks>1?'s':''}</b><span>Semaine ${wi} sur ${o.weeks} · jusqu’au ${fr(end)}</span></div><div class="segs">${segs}</div>
+ <div class="obh small mut" style="margin:6px 0 0"><span>Depuis le début : ${okAll} jour${okAll>1?'s':''} réussi${okAll>1?'s':''} sur ${tgtAll} visés</span></div></div>
+ ${I.tip?`<div class="tip"><b>Conseil :</b> ${esc(I.tip)}</div>`:''}
+ <div class="oa">${o.closedAt?`<button class="ghost" data-reopen="${o.id}">Annuler la validation</button>`:`<button class="primary" data-close="${o.id}">✓ Objectif acquis</button>`}<div class="dur"><span class="small mut">Durée</span><button data-wks="${o.id}|-1" ${o.weeks<=wi?'disabled':''} aria-label="Raccourcir d’une semaine">− 1 sem.</button><button data-wks="${o.id}|1" aria-label="Prolonger d’une semaine">+ 1 sem.</button></div></div></article>`}
 function vObj(){
  const mk=S.wk,ch=objsIn(mk,'enfant'),av=objsIn(mk,'avs');
  const drawBtn=(who,n)=>n<4?`<button class="primary" data-draw="${who}">Tirer ${4-n} objectif${4-n>1?'s':''} au hasard</button>`:'';
- return wkNav()+`<p class="mut">Les ✓ et ✗ se calculent tout seuls à partir des chiffres de la fiche du jour. ○ = absent ou pas cours, – = pas d'occasion, · = pas encore noté. La barre noire de la jauge montre où on en est dans la durée prévue.</p>
+ return wkNav()+`<ul class="howto"><li><b>1. Le critère</b>Ce qu’il faut pour qu’une journée compte comme réussie.</li><li><b>2. Cette semaine</b>Les jours se remplissent seuls depuis la fiche du jour. La barre montre les jours réussis par rapport au nombre visé.</li><li><b>3. La durée</b>Le nombre de semaines prévu. Pas encore acquis ? « + 1 sem. ». Acquis ? « Objectif acquis ».</li></ul>
  <div class="sec"><div class="grow" style="justify-content:space-between"><h2>Objectifs de ⟦E⟧</h2>${drawBtn('enfant',ch.length)}</div><div class="grid">${ch.map(objCard).join('')||'<p class="mut">Aucun objectif cette semaine.</p>'}</div></div>
  <div class="sec"><div class="grow" style="justify-content:space-between"><h2>Objectifs de ⟦A⟧ (AESH)</h2>${drawBtn('avs',av.length)}</div><div class="grid">${av.map(objCard).join('')||'<p class="mut">Aucun objectif cette semaine.</p>'}</div></div>`;
 }
 function donut(mk){
- const os=objsIn(mk),cnt={done:0,good:0,weak:0,none:0};os.forEach(o=>cnt[status(o,mk)]++);const tot=os.length||1,C=2*Math.PI*60;let off=0;
+ const os=objsIn(mk),cnt={done:0,good:0,prog:0,weak:0,none:0};os.forEach(o=>cnt[status(o,mk)]++);const tot=os.length||1,C=2*Math.PI*60;let off=0;
  const segs=Object.entries(cnt).filter(([,n])=>n).map(([k,n])=>{const l=n/tot*C,s=`<circle r="60" cx="80" cy="80" fill="none" stroke="${STN[k][1]}" stroke-width="28" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"/>`;off+=l;return s}).join('');
  return `<div class="grow" style="gap:18px"><svg viewBox="0 0 160 160" width="170" height="170" role="img" aria-label="Répartition des objectifs">${os.length?segs:`<circle r="60" cx="80" cy="80" fill="none" stroke="var(--grey)" stroke-width="28"/>`}<text x="80" y="78" text-anchor="middle" font-size="30" font-weight="900" fill="currentColor">${os.length}</text><text x="80" y="100" text-anchor="middle" font-size="13" fill="currentColor">objectifs</text></svg>
  <div class="legend" style="flex-direction:column">${Object.entries(cnt).map(([k,n])=>`<span><i class="dot" style="--c:${STN[k][1]}"></i>${STN[k][0]} : <b>${n}</b></span>`).join('')}</div></div>`}
@@ -293,6 +316,7 @@ document.addEventListener('click',e=>{
  else if(d.ch!==undefined){const i=d.ch.lastIndexOf('|'),path=d.ch.slice(0,i),val=d.ch.slice(i+1);setV(path,val||null)}
  else if(d.yn!==undefined){const i=d.yn.lastIndexOf('|'),path=d.yn.slice(0,i),val=d.yn.slice(i+1);setV(path,val===''?null:val==='1')}
  else if(d.cours){const c=DD(S.day).cours?.[d.cours];setDay(S.day,'cours.'+d.cours,c?null:{t:null});render()}
+ else if(d.wks){const[id,n]=d.wks.split('|'),o=S.objs[id];if(o)saveObj(id,{weeks:Math.max(1,Math.min(20,o.weeks+Number(n)))})}
  else if(d.ext){const o=S.objs[d.ext];saveObj(d.ext,{weeks:Math.min(20,o.weeks+1),closedAt:null})}
  else if(d.close){saveObj(d.close,{closedAt:S.wk})}
  else if(d.reopen){saveObj(d.reopen,{closedAt:null})}
