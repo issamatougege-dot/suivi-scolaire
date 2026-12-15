@@ -17,6 +17,9 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .howto li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px}.howto b{display:block}
 .big{font-size:26px;font-weight:900;line-height:1}.big small{font-size:14px;color:var(--mut);font-weight:700}
 .days li.sc{color:#fff;border-color:transparent!important}.days li strong{font-size:16px}
+.savebar{position:sticky;bottom:0;z-index:4;display:flex;gap:10px;margin:22px calc(-1*max(5vw,16px)) 0;padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002}
+.savebar button{flex:1;font-size:16px}.savebar .primary{flex:2}
+.vok{display:inline-block;background:var(--ok);color:#fff;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:800}
 .dsc{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;color:#fff;font-weight:800;font-size:15px}
 `}));
 
@@ -99,7 +102,7 @@ const dlt=(a,b,u='pts',inv)=>a===null||b===null||a===undefined||b===undefined?''
 
 /* ---- db ---- */
 const q={};
-function chain(k,f){q[k]=(q[k]||Promise.resolve()).then(f).catch(e=>{console.error(e);flash("Enregistrement impossible : vérifiez la connexion ou vos droits de modification.")});return q[k]}
+function chain(k,f){q[k]=(q[k]||Promise.resolve()).then(f).catch(e=>{console.error(e);S.err=true;flash("Enregistrement impossible : vérifiez la connexion ou vos droits de modification.")});return q[k]}
 function flash(t){let n=document.getElementById('flash');if(!n){n=document.createElement('div');n.id='flash';n.className='note';n.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9;max-width:600px;margin:auto;box-shadow:0 6px 24px #0003';document.body.append(n)}n.textContent=t;n.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>n.hidden=true,4000)}
 function deep(a,b){for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])){a[k]=deep(a[k]&&typeof a[k]==='object'?{...a[k]}:{},b[k])}else a[k]=b[k]}return a}
 const evExists={};
@@ -168,8 +171,8 @@ function wkNav(){const ws=weeks(),i=ws.indexOf(S.wk);
  return `<div class="wk"><button class="ghost" data-wk="-1" ${i<=0?'disabled':''} aria-label="Semaine précédente">‹</button><strong>Semaine ${weekNo(S.wk)}</strong><span class="mut">du ${fr(S.wk)} au ${fr(addD(S.wk,4),{day:'numeric',month:'long',year:'numeric'})}</span><button class="ghost" data-wk="1" ${i>=ws.length-1?'disabled':''} aria-label="Semaine suivante">›</button>${S.wk!==CUR?'<button class="ghost" data-wk="0">Cette semaine</button>':''}</div>`}
 function vJour(){
  const d=S.day,dd=DD(d),pr=dd.pres,objs=objsIn(S.wk);
- const pick=`<div class="daypick">${wdays(S.wk).map((x,i)=>{const p=DD(x).pres;return `<button data-day="${x}" class="${x===d?'on':''}">${DAYN[i]} ${parse(x).getDate()}<i>${p==='a'?'Absent':p==='f'?'Pas cours':p?'● rempli':x>TODAY?'':'à remplir'}</i></button>`}).join('')}</div>`;
- let h=wkNav()+pick+`<h2>${esc(fr(d,{weekday:'long',day:'numeric',month:'long'}))}</h2>`;
+ const pick=`<div class="daypick">${wdays(S.wk).map((x,i)=>{const p=DD(x).pres;return `<button data-day="${x}" class="${x===d?'on':''}">${DAYN[i]} ${parse(x).getDate()}<i>${DD(x).valid?'✓ validé':p==='a'?'Absent':p==='f'?'Pas cours':p?'● en cours':x>TODAY?'':'à remplir'}</i></button>`}).join('')}</div>`;
+ let h=wkNav()+pick+`<h2>${esc(fr(d,{weekday:'long',day:'numeric',month:'long'}))}</h2>`+(dd.valid?`<p><span class="vok">✓ Fiche validée</span> <span class="small mut">le ${esc(new Date(dd.valid.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))} par ${dd.valid.by==='avs'?'⟦A⟧':'Papa'}</span></p>`:'<p class="small mut">Chaque réponse s’enregistre dès que vous la touchez. Validez la fiche en bas de page quand elle est complète.</p>');
  if(d>TODAY)h+=`<div class="note">Ce jour n'est pas encore passé.</div>`;
  h+=`<div class="card"><div class="f"><p>Présence de ⟦E⟧</p><div class="h">« Pas cours » et « Absent » ne comptent pas dans les scores : la courbe ne chute pas pendant les vacances.</div>${seg('d:pres',PRES)}</div></div>`;
  if(pr==='j'||pr==='d'){
@@ -183,7 +186,8 @@ function vJour(){
   <input id="cc-${k}" data-cc="${k}" placeholder="Remarque courte (facultatif)" value="${esc(c.c)}" style="margin-top:10px"></div>`}).join('')}</div>`;
  }
  h+=`<div class="two sec"><div class="card"><h3>Carnet de ⟦A⟧</h3><label class="h" for="jok">Une réussite, en une phrase</label><textarea id="jok" data-txt="ok" rows="2">${esc(dd.ok)}</textarea><label class="h" for="jko" style="display:block;margin-top:8px">Une difficulté et ce qui s'est passé juste avant</label><textarea id="jko" data-txt="ko" rows="2">${esc(dd.ko)}</textarea></div>
- <div class="card"><h3>À la maison (Papa)</h3><div class="f"><p>Heures de sommeil la nuit d'avant</p>${stp('d:som','h')}</div><div class="f"><p>Devoirs faits à la maison</p>${seg('d:dm',[['all','Tout'],['part','En partie'],['none','Non'],['x','Pas de devoirs']])}</div><label class="h" for="jm">Remarque (humeur, événement)</label><textarea id="jm" data-txt="mc" rows="2">${esc(dd.mc)}</textarea></div></div>`;
+ <div class="card"><h3>À la maison (Papa)</h3><div class="f"><p>Heures de sommeil la nuit d'avant</p>${stp('d:som','h')}</div><div class="f"><p>Devoirs faits à la maison</p>${seg('d:dm',[['all','Tout'],['part','En partie'],['none','Non'],['x','Pas de devoirs']])}</div><label class="h" for="jm">Remarque (humeur, événement)</label><textarea id="jm" data-txt="mc" rows="2">${esc(dd.mc)}</textarea></div></div>
+ <div class="savebar"><button data-back="1">← Retour</button><button class="primary" data-save="1">✓ Enregistrer la fiche</button></div>`;
  return h;
 }
 function objCard(o){
@@ -315,6 +319,7 @@ function vReg(){
  <div class="card sec"><h2>Accès partagé avec ⟦A⟧</h2><p>Chacun se connecte avec son identifiant et son mot de passe : vous voyez tous les deux les mêmes données, en direct. L’identifiant indique automatiquement qui remplit (Papa ou ⟦A⟧).</p></div>`;
 }
 function render(){
+ if(S.defer){clearTimeout(S.dt);S.dt=setTimeout(render,300);return}
  renderChrome();countdown();if(document.getElementById('role'))document.getElementById('role').innerHTML=T(document.getElementById('role').innerHTML);const v=document.getElementById('view'),ae=document.activeElement;
  if(ae&&v.contains(ae)&&/TEXTAREA|INPUT/.test(ae.tagName)&&ae.type!=='range'){S.dirty=true;return}
  if(!S.loaded){v.innerHTML='<p class="mut">Chargement du suivi partagé…</p>';return}
@@ -324,10 +329,21 @@ function render(){
  if(S.tab==='bilan'){const lc=document.getElementById('lc');lineChart(lc);if(!S.ro)S.ro=new ResizeObserver(()=>{const e=document.getElementById('lc');if(e)lineChart(e)});S.ro.disconnect();S.ro.observe(lc);document.getElementById('dl').hidden=false}
 }
 
+async function saveSheet(back){
+ const a=document.activeElement;if(a&&a.blur)a.blur();
+ await new Promise(r=>setTimeout(r,80));
+ S.err=false;
+ if(DD(S.day).pres)setDay(S.day,'valid',{at:new Date().toISOString(),by:S.role});
+ await Promise.all(Object.values(q));
+ if(S.err){flash('Enregistrement impossible : vérifiez la connexion internet, puis réessayez.');render();return}
+ flash(DD(S.day).pres?'✓ Fiche du '+fr(S.day,{weekday:'long',day:'numeric'})+' enregistrée.':'Indiquez d’abord la présence de ⟦E⟧ en haut de la fiche.'.replace('⟦E⟧',PROF.enfant||'l’élève'));
+ if(back){S.tab=S.prev&&S.prev!=='jour'?S.prev:'obj';S.prev='jour';try{history.replaceState(null,'','#'+S.tab)}catch(x){}render();scrollTo({top:0})}else render();
+}
+
 /* ---- événements ---- */
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.tab){S.tab=d.tab;try{history.replaceState(null,'','#'+d.tab)}catch(x){}render();scrollTo({top:0})}
+ if(d.tab){if(d.tab!==S.tab)S.prev=S.tab;S.tab=d.tab;try{history.replaceState(null,'','#'+d.tab)}catch(x){}render();scrollTo({top:0})}
  else if(d.logout){SB.auth.signOut().finally(()=>location.reload())}
  else if(d.wk){const ws=weeks(),i=ws.indexOf(S.wk);S.wk=d.wk==='0'?CUR:ws[Math.max(0,Math.min(ws.length-1,i+Number(d.wk)))]||CUR;S.day=defDay(S.wk);render()}
  else if(d.day){S.day=d.day;render()}
@@ -340,6 +356,7 @@ document.addEventListener('click',e=>{
  else if(d.close){saveObj(d.close,{closedAt:S.wk})}
  else if(d.reopen){saveObj(d.reopen,{closedAt:null})}
  else if(d.draw){draw(S.wk,d.draw)}
+ else if(d.save||d.back){saveSheet(!!d.back)}
  else if(d.sh){const txt=TP(report(S.wk)),subj=`Bilan semaine ${weekNo(S.wk)} – ${PROF.enfant||'suivi scolaire'}`;
   if(d.sh==='share')navigator.share({title:subj,text:txt}).catch(()=>{});
   else if(d.sh==='mail')location.href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(txt);
@@ -351,13 +368,14 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.dur)document.getElementById('durv-'+t.dataset.dur).textContent=t.value+' sem.'});
 document.addEventListener('change',e=>{
- const t=e.target,d=t.dataset;
+ const t=e.target,d=t.dataset;S.defer=true;try{
  if(d.dur)saveObj(d.dur,{weeks:Number(t.value)});
  else if(d.num){const n=t.value===''?null:Math.max(0,Math.min(999,Math.round(Number(t.value))));setV(d.num,n)}
  else if(d.note){const n=t.value===''?null:Math.max(0,Math.min(20,Math.round(Number(t.value)*2)/2));setDay(S.day,'cours.'+d.note+'.nt',n)}
  else if(d.cc)setDay(S.day,'cours.'+d.cc+'.c',t.value.slice(0,200));
  else if(d.txt)setDay(S.day,d.txt,t.value.slice(0,500));
  else if(d.com)saveEval(S.wk,{[d.com]:t.value.slice(0,3000)});
+ }finally{S.defer=false}
 });
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!(document.activeElement&&/TEXTAREA|INPUT/.test(document.activeElement.tagName)&&document.activeElement.type!=='range')){S.dirty=false;render()}},50));
 setInterval(countdown,30000);
