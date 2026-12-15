@@ -278,7 +278,7 @@ function vBilan(){
  <div class="card sec"><h3>Les chiffres de la semaine</h3><div class="tw"><table class="stack"><thead><tr><th>Pôle</th><th>Mesure</th><th>Semaine ${weekNo(mk)}</th><th>Semaine ${weekNo(p)}</th></tr></thead><tbody>${rows(mk).map((r,i)=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td class="n mut">${rp[i][2]}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="two sec"><div class="card"><h3>Commentaire de ⟦A⟧ (AESH)</h3><textarea id="cavs" data-com="cAvs" rows="5" placeholder="Ce qui a marché, ce qui a été difficile, ce que vous proposez">${esc(ev.cAvs)}</textarea></div>
  <div class="card"><h3>Commentaire de Papa</h3><textarea id="cpar" data-com="cParent" rows="5" placeholder="Ce que vous observez à la maison, vos décisions pour la semaine prochaine">${esc(ev.cParent)}</textarea></div></div>
- <div class="card sec"><div class="grow" style="justify-content:space-between"><h3 style="margin:0">Compte rendu écrit</h3><button id="dl" hidden>Télécharger le bilan</button></div><div class="report" id="rep">${esc(report(mk))}</div></div>
+ <div class="card sec"><h3>Compte rendu écrit</h3><div class="grow" style="margin-bottom:12px">${navigator.share?'<button class="primary" data-sh="share">Partager (WhatsApp, SMS…)</button>':''}<button data-sh="mail">Envoyer par e-mail</button><button data-sh="copy">Copier</button><button id="dl" hidden>Télécharger</button></div><div class="report" id="rep">${esc(report(mk))}</div></div>
  <div class="card sec"><h3>Comment les scores sont calculés</h3><ul class="clean small">
  <li><b>Compréhension</b> : moyenne de « consignes comprises du premier coup » et « redites seul », en % des consignes observées.</li>
  <li><b>Retenir et retranscrire</b> : moyenne des réussites aux tests 2 min et 10 min, et des devoirs notés (seul = 100 %, 1 aide = 66 %, plus d'aide = 33 %).</li>
@@ -340,6 +340,10 @@ document.addEventListener('click',e=>{
  else if(d.close){saveObj(d.close,{closedAt:S.wk})}
  else if(d.reopen){saveObj(d.reopen,{closedAt:null})}
  else if(d.draw){draw(S.wk,d.draw)}
+ else if(d.sh){const txt=TP(report(S.wk)),subj=`Bilan semaine ${weekNo(S.wk)} – ${PROF.enfant||'suivi scolaire'}`;
+  if(d.sh==='share')navigator.share({title:subj,text:txt}).catch(()=>{});
+  else if(d.sh==='mail')location.href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(txt);
+  else navigator.clipboard?.writeText(txt).then(()=>flash('Bilan copié : collez-le où vous voulez.'),()=>flash('Copie impossible sur cet appareil.'))}
  else if(d.reset==='ask'){document.getElementById('rz').innerHTML='<p><b>Confirmer ?</b> Cette semaine deviendra la semaine 1.</p><div class="grow"><button class="primary" data-reset="yes">Oui, remettre à zéro</button><button data-reset="no">Annuler</button></div>'}
  else if(d.reset==='no'){render()}
  else if(d.reset==='yes'){S.start=CUR;S.wk=CUR;S.day=defDay(CUR);if(S.db)chain('cfg',()=>S.db.doc('config/main').set({start:CUR}));render();flash('Compteur remis à zéro : semaine 1 à partir du '+fr(CUR)+'.')}
