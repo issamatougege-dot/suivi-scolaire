@@ -23,6 +23,12 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .nb{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--ko);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
 .feed{list-style:none;padding:0;margin:0}.feed li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.feed time{flex:none;width:52px;color:var(--mut);font-variant-numeric:tabular-nums}
 .xban{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}
+.hl{outline:3px solid var(--ko);outline-offset:4px;border-radius:12px;transition:outline-color 1.5s}
+.chip{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:var(--ko);color:#fff;font-size:11px;font-weight:800;vertical-align:middle}
+.miss{list-style:none;padding:0;margin:8px 0 0}.miss li{margin:4px 0;list-style:none}.miss li::before{content:none!important}.miss button{text-align:left}
+.since{border-left:6px solid var(--ko)}.since ul{margin:6px 0 0;padding-left:18px}
+.savebar .primary.off{opacity:.65}
+.ro{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:15px}
 .dsc{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;color:#fff;font-weight:800;font-size:15px}
 `}));
 
@@ -53,11 +59,26 @@ const present=d=>{const p=DD(d).pres;return p==='j'||p==='d'};
 /* ---- objectifs ---- */
 const bankOf=o=>o.who==='avs'?VBANK:BANK;
 const info=o=>{const b=bankOf(o)[o.bank];return{p:b[0],t:b[1],c:b[2],tip:b[4],r:b[5]}};
+/* objectifs calculés à partir de la fiche (évite la double saisie) */
+const LINK={
+ C1:x=>x.cons&&isNum(x.cons.n)?{n:x.cons.n,ok:isNum(x.ref)?Math.min(x.ref,x.cons.n):undefined}:null,
+ R2:x=>x.t2&&isNum(x.t2.n)?{n:x.t2.n,ok:x.t2.ok}:null,
+ A1:x=>x.mat&&isNum(x.mat.n)?{n:x.mat.n,ok:x.mat.ok}:null,
+ A2:x=>x.dem&&isNum(x.dem.n)?{n:x.dem.n,ok:x.dem.ok}:null,
+ G1:x=>x.bloc&&isNum(x.bloc.n)?{n:x.bloc.n,ok:x.bloc.ok}:null,
+ A6:x=>isNum(x.prof)?{c:x.prof}:null,
+ C4:x=>isNum(x.aid)?{c:x.aid}:null,
+ A5:x=>isNum(x.oral)?{c:x.oral}:null,
+ R4:x=>isNum(x.lect)?{y:x.lect<60}:null,
+ R6:x=>x.dev&&x.dev!=='x'?{y:x.dev==='s'||x.dev==='a1'}:null,
+ V9:(x,d)=>x.pres==='j'||x.pres==='d'?{y:!!(x.valid&&String(x.valid.at).slice(0,10)===d)}:null};
+const LSRC={C1:'« Consignes observées et comprises » et « Consignes redites seul »',R2:'« Test des 2 minutes »',A1:'« Matériel sorti seul »',A2:'« Démarrer seul »',G1:'« Blocs de 10 minutes de concentration »',A6:'« Consignes du professeur faites sans relais »',C4:'« Demandes d’aide spontanées »',A5:'« Participations orales »',R4:'« Carte de 10 mots »',R6:'« Devoirs notés dans l’agenda »',V9:'la validation de la fiche le jour même'};
+const oval=(o,d)=>LINK[o.bank]?LINK[o.bank](DD(d),d):o.days?.[d];
 const ruleTxt=r=>r.t==='r'?`Réussi si au moins ${Math.round(r.r*100)} % (${r.b.toLowerCase()} / ${r.a.toLowerCase()}), sur au moins ${r.m} occasion${r.m>1?'s':''} dans la journée.`:r.t==='c'?`Réussi si au moins ${r.m} ${r.u} dans la journée.`:r.t==='x'?`Réussi si ${r.m===0?'aucune':'au plus '+r.m} : ${r.u}.`:`Réussi si la réponse est oui : ${r.q}`;
 const wkTxt=r=>r.wk?` Objectif de la semaine : ${r.wk} jours réussis.`:' Objectif de la semaine : 60 % des jours notés réussis.';
 const activeIn=(o,mk)=>o.start<=mk&&mk<addD(o.start,7*o.weeks)&&!(o.closedAt&&o.closedAt<mk);
 const objsIn=(mk,who)=>Object.values(S.objs).filter(o=>(!who||o.who===who)&&(o.bank in bankOf(o))&&activeIn(o,mk)).sort((a,b)=>a.start<b.start?-1:1);
-function dayRaw(o,d){const r=info(o).r,v=o.days?.[d];if(!v||typeof v!=='object')return null;
+function dayRaw(o,d){const r=info(o).r,v=oval(o,d);if(!v||typeof v!=='object')return null;
  if(r.t==='r'){if(!isNum(v.n))return null;if(v.n===0)return'na';const ok=Math.min(v.ok||0,v.n);return Math.min(1,(ok/v.n)/r.r)*Math.min(1,v.n/r.m)}
  if(r.t==='c'){if(!isNum(v.c))return null;return Math.min(1,v.c/r.m)}
  if(r.t==='x'){if(!isNum(v.c))return null;return Math.max(0,1-.34*Math.max(0,v.c-r.m))}
@@ -106,7 +127,7 @@ const dlt=(a,b,u='pts',inv)=>a===null||b===null||a===undefined||b===undefined?''
 /* ---- db ---- */
 const q={};
 function chain(k,f){q[k]=(q[k]||Promise.resolve()).then(f).catch(e=>{console.error(e);S.err=true;flash("Enregistrement impossible : vérifiez la connexion ou vos droits de modification.")});return q[k]}
-function flash(t){let n=document.getElementById('flash');if(!n){n=document.createElement('div');n.id='flash';n.className='note';n.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9;max-width:600px;margin:auto;box-shadow:0 6px 24px #0003';document.body.append(n)}n.textContent=t;n.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>n.hidden=true,4000)}
+function flash(t){let n=document.getElementById('flash');if(!n){n=document.createElement('div');n.id='flash';n.className='note';n.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9;max-width:600px;margin:auto;box-shadow:0 6px 24px #0003';document.body.append(n)}n.textContent=t;n.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>n.hidden=true,4000)}
 function deep(a,b){for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])){a[k]=deep(a[k]&&typeof a[k]==='object'?{...a[k]}:{},b[k])}else a[k]=b[k]}return a}
 const evExists={};
 function saveEval(mk,patch){
@@ -114,7 +135,8 @@ function saveEval(mk,patch){
  if(!S.db)return;const ref=S.db.doc('evals/'+mk);
  chain('ev'+mk,async()=>{if(evExists[mk])await ref.update(patch);else{const s=await ref.get();if(s.exists){evExists[mk]=true;await ref.update(patch)}else{await ref.set(deep({monday:mk},patch));evExists[mk]=true}}});
 }
-const setDay=(d,path,v)=>saveEval(mondayOf(parse(d)),{days:{[d]:nest(path,v)}});
+const setDay=(d,path,v)=>{if(path!=='valid')unval(d);saveEval(mondayOf(parse(d)),{days:{[d]:nest(path,v)}})};
+function unval(d){if(S.role==='avs'&&DD(d).valid){saveEval(mondayOf(parse(d)),{days:{[d]:{valid:null}}});flash('Fiche modifiée après validation : validez-la à nouveau en bas de page.')}}
 function saveObj(id,patch,create){
  S.objs[id]=create?{...patch,id}:deep({...S.objs[id]},patch);
  if(S.db){const ref=S.db.doc('objectifs/'+id);chain('o'+id,()=>create?ref.set(patch):ref.update(patch))}
@@ -134,6 +156,8 @@ function draw(mk,who){
 /* ---- composants ---- */
 const getV=path=>{if(path.startsWith('o:')){const[,id,k]=path.split(':');return S.objs[id]?.days?.[S.day]?.[k]}return gp(DD(S.day),path.slice(2))};
 function setV(path,v){
+ if(getV(path)===v||(v==null&&getV(path)==null))return;
+ unval(S.day);
  if(path.startsWith('o:')){const[,id,k]=path.split(':'),cur=S.objs[id]?.days?.[S.day]||{};if(isNum(v))v=Math.min(100,v);const p={[k]:v};
   if(k==='ok'&&isNum(v)&&isNum(cur.n)&&v>cur.n){p.ok=cur.n;flash('Les réussites ne peuvent pas dépasser les occasions.')}
   if(k==='n'&&isNum(v)&&isNum(cur.ok)&&cur.ok>v)p.ok=v;
@@ -141,22 +165,29 @@ function setV(path,v){
  const pp=path.slice(2),dd=DD(S.day);let patch=nest(pp,v);
  if(pp.endsWith('.ok')&&isNum(v)){const n=gp(dd,pp.slice(0,-3)+'.n');if(isNum(n)&&v>n){patch=nest(pp,n);flash('Les réussites ne peuvent pas dépasser le total.')}}
  if(pp.endsWith('.n')&&isNum(v)){const ok=gp(dd,pp.slice(0,-2)+'.ok');if(isNum(ok)&&ok>v)patch=nest(pp.slice(0,-2),{n:v,ok:v})}
+ if(pp==='cri'&&v===0&&dd.crid!=null)patch.crid=null;
  saveEval(mondayOf(parse(S.day)),{days:{[S.day]:patch}});render()}
 const stp=(path,u)=>{const v=getV(path),id='n-'+path.replace(/[^a-z0-9]/gi,'-');return `<div class="stp"><button data-st="${path}|-1" aria-label="Moins">−</button><input id="${id}" data-num="${path}" type="number" inputmode="numeric" min="0" max="${path.startsWith('o:')?100:999}" value="${isNum(v)?v:''}" placeholder="–"><button data-st="${path}|1" aria-label="Plus">+</button>${u?`<span class="mut small">${esc(u)}</span>`:''}</div>`};
 const seg=(path,opts,c)=>{const v=getV(path);return `<div class="seg" ${c?`style="--c:${c}"`:''}>${opts.map(([k,l])=>`<button data-ch="${path}|${k}" class="${v===k?'on':''}">${esc(l)}</button>`).join('')}${v?`<button class="ghost small" data-ch="${path}|">Effacer</button>`:''}</div>`};
 function pairW(path,a,b,pn,pk){pn=pn||path+'.n';pk=pk||path+'.ok';const n=getV(pn),ok=getV(pk);return `<div class="pair"><div><span>${esc(a)}</span>${stp(pn)}</div><div><span>${esc(b)}</span>${stp(pk)}</div></div>${isNum(n)&&isNum(ok)&&ok>n?`<div class="warn">Incohérent : ${esc(b.toLowerCase())} (${ok}) dépasse ${esc(a.toLowerCase())} (${n}).</div>`:isNum(n)&&n>0&&isNum(ok)?`<div class="res mut">${ok} sur ${n} = ${Math.round(ok/n*100)} %</div>`:''}`}
-function field(f,c){const p='d:'+f.k;let w;
+function field(f,c){const p='d:'+f.k,dd=DD(S.day);let w,note='';
+ if(f.k==='crid'&&!(isNum(dd.cri)&&dd.cri>0))return '';
  if(f.t==='pair')w=pairW(p,f.a,f.b);else if(f.t==='num')w=stp(p,f.u);else w=seg(p,f.o,c);
+ if(f.k==='lect')w+=`<div class="seg" style="margin-top:6px"><button data-ch="d:lect|nf" class="${dd.lect==='nf'?'on':''}">Pas faite aujourd’hui</button></div>`;
+ if(f.k==='ma'&&(parse(S.day).getDay()===3||dd.pres==='d'))note='<div class="h"><b>Facultatif aujourd’hui</b> (mercredi ou demi-journée).</div>';
  let extra='';
+ if(f.k==='mat'){const nc=Object.values(dd.cours||{}).filter(Boolean).length,n=dd.mat?.n;if(nc&&isNum(n)&&n!==nc)extra=`<div class="warn">À vérifier : ${nc} matière${nc>1?'s':''} cochée${nc>1?'s':''} dans « Cours du jour », mais ${n} cours suivi${n>1?'s':''} noté${n>1?'s':''} ici.</div>`}
+ if(f.k==='dem'){const n=dd.dem?.n,cn=dd.cons?.n;if(isNum(n)&&isNum(cn)&&n>cn)extra=`<div class="warn">Incohérent : plus de consignes de travail (${n}) que de consignes observées (${cn}).</div>`}
  if(f.k==='ref'){const n=getV('d:cons.n'),r=getV('d:ref');if(isNum(n)&&isNum(r)&&r>n)extra=`<div class="warn">Incohérent : plus de consignes redites (${r}) que de consignes observées (${n}).</div>`}
  if(f.k==='crid'){const c2=getV('d:cri'),dd=getV('d:crid');if(isNum(dd)&&dd>0&&!(isNum(c2)&&c2>0))extra=`<div class="warn">Incohérent : une durée est notée mais aucune crise.</div>`}
  if(f.k==='calm'){const c2=getV('d:cri'),pa=getV('d:pau'),ca=getV('d:calm');if(isNum(ca)&&ca>(c2||0)+(pa||0)+3)extra=`<div class="warn">À vérifier : beaucoup de retours au calme pour peu de crises ou de pauses.</div>`}
- return `<div class="f"><p>${esc(f.l)}</p><div class="h">${esc(f.h)}</div>${w}${extra}</div>`}
+ return `<div class="f" id="f-${f.k}"><p>${esc(f.l)}</p><div class="h">${esc(f.h)}</div>${note}${w}${extra}</div>`}
 function objInput(o){const I=info(o),r=I.r,P=PC[I.p],p='o:'+o.id+':',sc=dayScore(o,S.day);
- let w;if(r.t==='r')w=pairW('',r.a,r.b,p+'n',p+'ok');
+ let w;if(LINK[o.bank]){const v=oval(o,S.day);w=`<div class="ro"><b>Se remplit tout seul</b> à partir de ${LSRC[o.bank]}${o.bank==='V9'?'':' (plus bas dans la fiche)'} : ${v?(r.t==='r'?`${isNum(v.ok)?v.ok:'–'} sur ${v.n}`:r.t==='y'?(v.y?'oui':'non'):v.c):'pas encore rempli'}.</div>`}
+ else if(r.t==='r')w=pairW('',r.a,r.b,p+'n',p+'ok');
  else if(r.t==='c'||r.t==='x')w=stp(p+'c',r.u);
  else{const v=getV(p+'y');w=`<div class="seg" style="--c:${P.c}"><button data-yn="${p}y|1" class="${v===true?'on':''}">Oui</button><button data-yn="${p}y|0" class="${v===false?'on':''}">Non</button>${typeof v==='boolean'?`<button class="ghost small" data-yn="${p}y|">Effacer</button>`:''}</div>`}
- return `<div class="f" style="--c:${P.c}"><p><span class="dot"></span> ${esc(I.t)} <span class="mut small">· ${o.who==='avs'?'⟦A⟧':'⟦E⟧'}</span></p><div class="h">${esc(I.c)} <b class="rule">100/100 si ${esc(ruleTxt(r).replace(/^Réussi si /,''))}</b></div>${w}${isNum(sc)?`<span class="dsc" style="background:${scCol(sc)}">Note du jour : ${sc}/100</span>`:sc==='na'?'<div class="res mut">Pas d’occasion aujourd’hui (ne compte pas)</div>':''}</div>`}
+ return `<div class="f" id="f-o-${o.id}" style="--c:${P.c}"><p><span class="dot"></span> ${esc(I.t)} <span class="mut small">· ${o.who==='avs'?'⟦A⟧':'⟦E⟧'}</span></p><div class="h">${esc(I.c)} <b class="rule">100/100 si ${esc(ruleTxt(r).replace(/^Réussi si /,''))}</b></div>${w}${isNum(sc)?`<span class="dsc" style="background:${scCol(sc)}">Note du jour : ${sc}/100</span>`:sc==='na'?'<div class="res mut">Pas d’occasion aujourd’hui (ne compte pas)</div>':''}</div>`}
 
 /* ---- journal des saisies (chacun voit celles de l'autre) ---- */
 const FL={};Object.values(F).flat().forEach(f=>{if(f.t==='pair'){FL[f.k+'.n']=[f.l+' – '+f.a.toLowerCase()];FL[f.k+'.ok']=[f.l+' – '+f.b.toLowerCase()]}else FL[f.k]=[f.l,f.o,f.u]});
@@ -166,7 +197,7 @@ function leaves(o,p,out){for(const k in o){const v=o[k],q=p?p+'.'+k:k;if(v&&type
 function describe(r){const p=r.patch||{},L=[],dn=d=>fr(d,{weekday:'long',day:'numeric'});
  if(r.collection==='evals'){
   if(p.days)for(const d in p.days)leaves(p.days[d],'',[]).forEach(([k,v])=>{
-   if(k==='valid'){L.push([d+':valid','Fiche du '+dn(d)+' validée',d]);return}
+   if(k==='valid'){L.push([d+':valid','Fiche du '+dn(d)+(v?' validée':' à revalider (modifiée après validation)'),d]);return}
    const m=k.match(/^cours\.(\w+)(?:\.(\w+))?$/);let lab,val;
    if(m){const mn=MATN[m[1]]||m[1];if(!m[2]){L.push([d+':'+k,`${dn(d)} · ${mn} : ${v?'cours ajouté':'cours retiré'}`,d]);return}
     lab=mn+' – '+({t:'travail fait',or:'participations orales',nt:'note Pronote',c:'remarque'}[m[2]]||m[2]);val=fv(v,m[2]==='t'?TRAV:null,m[2]==='nt'?'/20':'')}
@@ -192,12 +223,38 @@ function vSaisies(){
   const st=v?`✓ Validée par ${v.by==='avs'?'⟦A⟧':'Papa'} à ${hm(v.at)}`:o.n?'Remplie en partie, pas encore validée':d>TODAY?'À venir':x.pres==='a'?'Absent':x.pres==='f'?'Pas cours':'Rien saisi par '+OL();
   return `<tr><td>${DAYN[i]} ${parse(d).getDate()}</td><td>${st}</td><td class="n">${o.n}</td><td>${o.last?esc(new Date(o.last).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})):'–'}</td><td><button class="ghost small" data-open="${d}">Voir la fiche</button></td></tr>`}).join('');
  const seen=new Set(),feed=[];for(const r of rows){for(const[k,t]of describe(r)){if(seen.has(k))continue;seen.add(k);feed.push([r.at,t])}if(feed.length>=120)break}
- let fh='',cur='';feed.forEach(([at,t])=>{const day=new Date(at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});if(day!==cur){if(cur)fh+='</ul>';fh+=`<h3 style="margin:16px 0 4px">${esc(day)}</h3><ul class="feed">`;cur=day}fh+=`<li><time>${hm(at)}</time><span>${esc(t)}</span></li>`});if(cur)fh+='</ul>';
+ let fh='',cur='';feed.forEach(([at,t])=>{const day=new Date(at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});if(day!==cur){if(cur)fh+='</ul>';fh+=`<h3 style="margin:16px 0 4px">${esc(day)}</h3><ul class="feed">`;cur=day}fh+=`<li><time>${hm(at)}</time><span>${esc(t)}${S.since&&new Date(at)>new Date(S.since)?'<span class="chip">nouveau</span>':''}</span></li>`});if(cur)fh+='</ul>';
  const out=wkNav()+`<h2>Ce que ${OL()} a enregistré</h2><p class="mut">Mis à jour en direct : chaque réponse de ${OL()} apparaît ici quelques secondes après sa saisie. Une pastille rouge sur l’onglet indique les nouvelles saisies depuis votre dernière visite.</p>
  <div class="card sec"><h3>Fiches de la semaine ${weekNo(mk)}</h3><div class="tw"><table class="stack"><thead><tr><th>Jour</th><th>État de la fiche</th><th>Réponses de ${OL()}</th><th>Dernière saisie</th><th></th></tr></thead><tbody>${over}</tbody></table></div></div>
  <div class="card sec"><h3>Dernières saisies de ${OL()}</h3><p class="small mut">Pour chaque réponse, la dernière valeur entrée et son heure.</p>${fh||`<p class="mut">Aucune saisie de ${OL()} pour l’instant. Le relevé démarre le 15 décembre 2026 : les saisies plus anciennes restent visibles dans les fiches, sans l’heure.</p>`}</div>`;
  VU=new Date().toISOString();try{localStorage.setItem('jrVu',VU)}catch(e){}
  return out}
+
+/* ---- fiche complète ? (règle des 99 % pour l'AESH) ---- */
+function manque(d){const dd=DD(d),L=[],add=(id,l,ok)=>L.push({id,l,ok:!!ok});
+ add('f-pres','Présence de ⟦E⟧',dd.pres);
+ if(dd.pres==='j'||dd.pres==='d'){
+  objsIn(mondayOf(parse(d))).forEach(o=>{if(LINK[o.bank])return;const v=o.days?.[d]||{},r=info(o).r;add('f-o-'+o.id,'Objectif : '+info(o).t,r.t==='r'?isNum(v.n)&&(v.n===0||isNum(v.ok)):r.t==='y'?typeof v.y==='boolean':isNum(v.c))});
+  const wed=parse(d).getDay()===3;
+  POLES.forEach(P=>F[P.id].forEach(f=>{const v=dd[f.k];
+   if(f.k==='crid'&&!(isNum(dd.cri)&&dd.cri>0))return;
+   if(f.k==='ma'&&(wed||dd.pres==='d'))return;
+   add('f-'+f.k,f.l,f.t==='pair'?v&&isNum(v.n)&&(v.n===0||isNum(v.ok)):f.t==='num'?isNum(v)||(f.k==='lect'&&v==='nf'):!!v)}));
+  const c=dd.cours||{},sel=MAT.filter(([k])=>c[k]);
+  add('f-cours','Cours du jour : cocher les matières',sel.length);
+  sel.forEach(([k,n])=>add('f-cours-'+k,n+' : travail demandé en classe',c[k].t));
+  add('f-jok','Carnet : une réussite du jour',String(dd.ok||'').trim());
+ }
+ return L}
+function taux(d){const L=manque(d),ok=L.filter(x=>x.ok).length;return{L,p:Math.floor(ok/L.length*100),miss:L.filter(x=>!x.ok)}}
+const started=d=>!!DD(d).pres;
+function bloque(){if(S.role!=='avs'||S.tab!=='jour'||S.day>TODAY||!started(S.day))return null;const t=taux(S.day);return t.p>=99?null:t}
+function alerteManque(t,quoi){S.showMiss=true;flash(`${quoi} impossible : la fiche est remplie à ${t.p} %. Il manque ${t.miss.length} réponse${t.miss.length>1?'s':''} (liste en bas de page).`);render();setTimeout(()=>{const m=document.getElementById('miss');if(m)m.scrollIntoView({behavior:'smooth',block:'center'})},60)}
+/* ---- depuis la dernière visite ---- */
+function depuis(){if(!S.since)return '';const rows=xRows().filter(r=>new Date(r.at)>new Date(S.since));if(!rows.length||S.hideSince)return '';
+ const seen=new Set(),L=[];for(const r of rows)for(const[k,t]of describe(r)){if(seen.has(k))continue;seen.add(k);L.push([r.at,t])}
+ const quand=new Date(S.since).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+ return `<div class="card since"><div class="obh"><b>Depuis votre dernière visite (${esc(quand)}), ${OL()} a rempli ou modifié ${L.length} réponse${L.length>1?'s':''}</b><button class="ghost small" data-hidesince="1">Masquer</button></div><ul class="small">${L.slice(0,8).map(([at,t])=>`<li>${esc(new Date(at).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'}))} — ${esc(t)}</li>`).join('')}</ul>${L.length>8?`<p class="small">… et ${L.length-8} autre${L.length-8>1?'s':''}.</p>`:''}<button class="small" data-tab="saisies">Voir tout le détail</button></div>`}
 
 /* ---- vues ---- */
 const TABS=[['jour','Fiche du jour'],['obj','Objectifs'],['bilan','Bilan du vendredi'],['saisies','Saisies de ⟦A⟧'],['guide','Guide AESH'],['reglages','Réglages']];
@@ -217,22 +274,25 @@ function vJour(){
  const d=S.day,dd=DD(d),pr=dd.pres,objs=objsIn(S.wk);
  const pick=`<div class="daypick">${wdays(S.wk).map((x,i)=>{const p=DD(x).pres;return `<button data-day="${x}" class="${x===d?'on':''}">${DAYN[i]} ${parse(x).getDate()}<i>${DD(x).valid?'✓ validé':p==='a'?'Absent':p==='f'?'Pas cours':p?'● en cours':x>TODAY?'':'à remplir'}</i></button>`}).join('')}</div>`;
  let h=wkNav()+pick+`<h2>${esc(fr(d,{weekday:'long',day:'numeric',month:'long'}))}</h2>`+(dd.valid?`<p><span class="vok">✓ Fiche validée</span> <span class="small mut">le ${esc(new Date(dd.valid.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))} par ${dd.valid.by==='avs'?'⟦A⟧':'Papa'}</span></p>`:'<p class="small mut">Chaque réponse s’enregistre dès que vous la touchez. Validez la fiche en bas de page quand elle est complète.</p>');
+ h=depuis()+h;
  {const o=xDay(d);h+=`<div class="xban"><span>${o.n?`${OL()} a rempli <b>${o.n}</b> réponse${o.n>1?'s':''} sur cette fiche · dernière saisie à <b>${hm(o.last)}</b>`:OL()+' n’a encore rien saisi sur cette fiche.'}</span><button class="ghost small" data-tab="saisies">Voir ses saisies</button></div>`}
- if(d>TODAY)h+=`<div class="note">Ce jour n'est pas encore passé.</div>`;
- h+=`<div class="card"><div class="f"><p>Présence de ⟦E⟧</p><div class="h">« Pas cours » et « Absent » ne comptent pas dans les scores : la courbe ne chute pas pendant les vacances.</div>${seg('d:pres',PRES)}</div></div>`;
+ if(d>TODAY){if(S.role==='avs')return h+`<div class="note">Ce jour n’est pas encore arrivé : la fiche s’ouvrira le jour même.</div>`;h+=`<div class="note">Ce jour n'est pas encore passé.</div>`}
+ h+=`<div class="card"><div class="f" id="f-pres"><p>Présence de ⟦E⟧</p><div class="h">« Pas cours » et « Absent » ne comptent pas dans les scores : la courbe ne chute pas pendant les vacances.</div>${seg('d:pres',PRES)}</div></div>`;
  if(pr==='j'||pr==='d'){
   h+=`<div class="card sec"><h2>Objectifs du jour</h2><div class="h">Entrez des chiffres : la réussite du jour est calculée selon le critère de chaque objectif.</div>${objs.map(objInput).join('')||'<p class="mut">Aucun objectif : tirez-en dans l’onglet Objectifs.</p>'}</div>`;
   h+=POLES.map(P=>`<div class="card sec" style="--c:${P.c}"><div class="phd"><span class="dot"></span><h2 style="margin:0">${P.n}</h2></div>${F[P.id].map(f=>field(f,P.c)).join('')}</div>`).join('');
   const cours=dd.cours||{},sel=MAT.filter(([k])=>cours[k]);
-  h+=`<div class="card sec"><h2>Cours du jour</h2><div class="h">Touchez les matières qui ont eu cours aujourd'hui, puis notez seulement ce qui s'observe. L'AESH n'évalue pas le niveau : la note vient de Pronote si le professeur en a donné une.</div>
+  h+=`<div class="card sec" id="f-cours"><h2>Cours du jour</h2><div class="h">Touchez les matières qui ont eu cours aujourd'hui, puis notez seulement ce qui s'observe. L'AESH n'évalue pas le niveau : la note vient de Pronote si le professeur en a donné une.</div>
   <div class="chips">${MAT.map(([k,n])=>`<button data-cours="${k}" class="${cours[k]?'on':''}">${n}</button>`).join('')}</div>
-  ${sel.map(([k,n])=>{const c=cours[k];return `<div class="course"><h3>${n}</h3><p class="h" style="margin-bottom:4px">Travail demandé en classe</p>${seg('d:cours.'+k+'.t',TRAV)}
-  <div class="pair" style="margin-top:10px"><div><span>Participations orales</span>${stp('d:cours.'+k+'.or')}</div><div><span>Note Pronote (sur 20)</span><input id="nt-${k}" data-note="${k}" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${isNum(c.nt)?c.nt:''}" placeholder="–" style="width:110px"></div></div>
+  ${sel.map(([k,n])=>{const c=cours[k];return `<div class="course" id="f-cours-${k}"><h3>${n}</h3><p class="h" style="margin-bottom:4px">Travail demandé en classe</p>${seg('d:cours.'+k+'.t',TRAV)}
+  <div class="pair" style="margin-top:10px"><div><span>Note Pronote (sur 20, facultatif)</span><input id="nt-${k}" data-note="${k}" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="${isNum(c.nt)?c.nt:''}" placeholder="–" style="width:110px"></div></div>
   <input id="cc-${k}" data-cc="${k}" placeholder="Remarque courte (facultatif)" value="${esc(c.c)}" style="margin-top:10px"></div>`}).join('')}</div>`;
  }
- h+=`<div class="two sec"><div class="card"><h3>Carnet de ⟦A⟧</h3><label class="h" for="jok">Une réussite, en une phrase</label><textarea id="jok" data-txt="ok" rows="2">${esc(dd.ok)}</textarea><label class="h" for="jko" style="display:block;margin-top:8px">Une difficulté et ce qui s'est passé juste avant</label><textarea id="jko" data-txt="ko" rows="2">${esc(dd.ko)}</textarea></div>
- <div class="card"><h3>À la maison (Papa)</h3><div class="f"><p>Heures de sommeil la nuit d'avant</p>${stp('d:som','h')}</div><div class="f"><p>Devoirs faits à la maison</p>${seg('d:dm',[['all','Tout'],['part','En partie'],['none','Non'],['x','Pas de devoirs']])}</div><label class="h" for="jm">Remarque (humeur, événement)</label><textarea id="jm" data-txt="mc" rows="2">${esc(dd.mc)}</textarea></div></div>
- <div class="savebar"><button data-back="1">← Retour</button><button class="primary" data-save="1">✓ Enregistrer la fiche</button></div>`;
+ h+=`<div class="two sec"><div class="card" id="f-jok"><h3>Carnet de ⟦A⟧</h3><label class="h" for="jok">Une réussite, en une phrase</label><textarea id="jok" data-txt="ok" rows="2">${esc(dd.ok)}</textarea><label class="h" for="jko" style="display:block;margin-top:8px">Une difficulté et ce qui s'est passé juste avant (facultatif)</label><textarea id="jko" data-txt="ko" rows="2">${esc(dd.ko)}</textarea></div>
+ <div class="card"><h3>À la maison (Papa)</h3>${S.role==='avs'?`<p class="small mut">Rempli par Papa le soir, en lecture seule.</p><div class="ro">Sommeil : ${isNum(dd.som)?dd.som+' h':'–'}<br>Devoirs à la maison : ${({all:'tout',part:'en partie',none:'non',x:'pas de devoirs'})[dd.dm]||'–'}<br>Remarque : ${dd.mc?esc(dd.mc):'–'}</div>`:`<div class="f"><p>Heures de sommeil la nuit d'avant</p>${stp('d:som','h')}</div><div class="f"><p>Devoirs faits à la maison</p>${seg('d:dm',[['all','Tout'],['part','En partie'],['none','Non'],['x','Pas de devoirs']])}</div><label class="h" for="jm">Remarque (humeur, événement)</label><textarea id="jm" data-txt="mc" rows="2">${esc(dd.mc)}</textarea>`}</div></div>`;
+ const t=taux(d),av=S.role==='avs';
+ h+=`<details class="card sec" id="miss" ${S.showMiss||t.p>=60?'open':''}><summary><b>Fiche remplie à ${t.p} %</b> · ${t.miss.length?`${t.miss.length} réponse${t.miss.length>1?'s':''} manquante${t.miss.length>1?'s':''}`:'tout est rempli'}</summary><div class="meter" style="margin-top:8px"><i style="width:${t.p}%;background:${scCol(t.p)}"></i></div>${t.miss.length?`<ul class="miss small">${t.miss.map(m=>`<li><button class="ghost small" data-go="${m.id}">${esc(m.l)} →</button></li>`).join('')}</ul>`:''}<p class="small mut">${av?'La fiche doit être remplie à au moins 99 % pour être enregistrée et pour quitter cette page.':'En tant que Papa, vous pouvez enregistrer même si la fiche est incomplète.'}</p></details>
+ <div class="savebar"><button data-back="1">← Retour</button><button class="primary${av&&t.p<99?' off':''}" data-save="1">✓ Enregistrer la fiche${av?` (${t.p} %)`:''}</button></div>`;
  return h;
 }
 function objCard(o){
@@ -355,7 +415,7 @@ function vGuide(){
  <div class="two sec"><div class="card"><h2>Dix règles pour accompagner ⟦E⟧</h2><ul class="clean">
  <li><b>Une consigne, une étape</b>, un seul verbe d'action.</li><li><b>Attendre 5 secondes</b> avant de répéter, avec les mêmes mots.</li><li><b>Faire reformuler</b> plutôt que « tu as compris ? ».</li><li><b>Montrer en plus de dire</b> : pictogramme, geste, mot écrit.</li><li><b>Fixer l'information toutes les 2 minutes</b> : il la redit, la dessine, l'écrit en 3 mots.</li><li><b>Lire pour lui, puis avec lui</b>, en pointant chaque mot.</li><li><b>Minuteur visible</b> pour chaque tâche.</li><li><b>Annoncer tout changement</b> 5 minutes avant.</li><li><b>Trois encouragements précis pour une remarque.</b></li><li><b>Ne jamais faire à sa place.</b></li></ul></div>
  <div class="card"><h2>L'aide graduée</h2><p class="mut">Montez d'une marche à la fois, redescendez dès que possible. Notez chaque jour la marche la plus utilisée.</p><ol class="steps"><li><b>Attendre</b> 10 secondes en silence.</li><li><b>Geste</b> : pointer la consigne ou le matériel.</li><li><b>Indice oral</b> : un mot (« le verbe ? »).</li><li><b>Montrer</b> le début, puis le laisser continuer.</li><li><b>Faire avec</b>, en dernier recours.</li></ol></div></div>
- <div class="card sec"><h2>Routine</h2><ol class="steps"><li><b>Pendant les cours</b> : bâtons sur le post-it, minuteur pour les tests et le temps seul.</li><li><b>Avant de quitter le lycée</b> : fiche du jour (présence, objectifs, chiffres, cours, carnet).</li><li><b>Le soir</b> : Papa remplit « À la maison ».</li><li><b>Vendredi 16 h</b> : bilan automatique ; chacun ajoute son commentaire.</li><li><b>Lundi</b> : prolonger ce qui est à renforcer, tirer de nouveaux objectifs pour compléter à 4.</li></ol></div>`;
+ <div class="card sec"><h2>Routine</h2><ol class="steps"><li><b>Pendant les cours</b> : bâtons sur le post-it, minuteur pour les tests et le temps seul.</li><li><b>Avant de quitter le lycée</b> : fiche du jour (présence, objectifs, chiffres, cours, carnet). Elle doit être remplie à au moins 99 % : la liste « Il manque » en bas de page indique les réponses à compléter, un appui vous y emmène.</li><li><b>Le soir</b> : Papa remplit « À la maison ».</li><li><b>Vendredi 16 h</b> : bilan automatique ; chacun ajoute son commentaire.</li><li><b>Lundi</b> : prolonger ce qui est à renforcer, tirer de nouveaux objectifs pour compléter à 4.</li></ol></div>`;
 }
 function vReg(){
  return `<div class="card"><h2>Compteur des semaines</h2><p>Le suivi a démarré le <b>${S.start?fr(S.start,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'—'}</b>. Cette semaine est la <b>semaine ${weekNo(CUR)}</b>.</p>
@@ -377,8 +437,10 @@ function render(){
 async function saveSheet(back){
  const a=document.activeElement;if(a&&a.blur)a.blur();
  await new Promise(r=>setTimeout(r,80));
+ if(S.role==='avs'&&!(back&&!started(S.day))){if(S.day>TODAY)return;const t=taux(S.day);if(t.p<99){alerteManque(t,back?'Quitter la fiche':'Enregistrement');return}}
+ if(back&&!started(S.day)){S.tab=S.prev&&S.prev!=='jour'?S.prev:'obj';S.prev='jour';try{history.replaceState(null,'','#'+S.tab)}catch(x){}render();scrollTo({top:0});return}
  S.err=false;
- if(DD(S.day).pres)setDay(S.day,'valid',{at:new Date().toISOString(),by:S.role});
+ if(DD(S.day).pres){S.showMiss=false;setDay(S.day,'valid',{at:new Date().toISOString(),by:S.role})}
  await Promise.all(Object.values(q));
  if(S.err){flash('Enregistrement impossible : vérifiez la connexion internet, puis réessayez.');render();return}
  flash(DD(S.day).pres?'✓ Fiche du '+fr(S.day,{weekday:'long',day:'numeric'})+' enregistrée.':'Indiquez d’abord la présence de ⟦E⟧ en haut de la fiche.'.replace('⟦E⟧',PROF.enfant||'l’élève'));
@@ -388,6 +450,9 @@ async function saveSheet(back){
 /* ---- événements ---- */
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if((d.tab&&d.tab!=='jour'&&d.tab!=='guide')||(d.day&&d.day!==S.day)||d.wk||d.open||d.logout){const t=bloque();if(t){alerteManque(t,d.logout?'Déconnexion':'Quitter la fiche');return}}
+ if(d.go){S.showMiss=true;const el=document.getElementById(d.go);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),2500)}return}
+ if(d.hidesince){S.hideSince=true;render();return}
  if(d.tab){if(d.tab!==S.tab)S.prev=S.tab;S.tab=d.tab;try{history.replaceState(null,'','#'+d.tab)}catch(x){}render();scrollTo({top:0})}
  else if(d.logout){SB.auth.signOut().finally(()=>location.reload())}
  else if(d.wk){const ws=weeks(),i=ws.indexOf(S.wk);S.wk=d.wk==='0'?CUR:ws[Math.max(0,Math.min(ws.length-1,i+Number(d.wk)))]||CUR;S.day=defDay(S.wk);render()}
@@ -412,6 +477,7 @@ document.addEventListener('click',e=>{
  else if(d.reset==='yes'){S.start=CUR;S.wk=CUR;S.day=defDay(CUR);if(S.db)chain('cfg',()=>S.db.doc('config/main').set({start:CUR}));render();flash('Compteur remis à zéro : semaine 1 à partir du '+fr(CUR)+'.')}
  else if(b.id==='dl'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([TP(report(S.wk))],{type:'text/plain;charset=utf-8'}));a.download=`Bilan semaine ${weekNo(S.wk)}.txt`;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 });
+window.addEventListener('beforeunload',e=>{if(bloque()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.dur)document.getElementById('durv-'+t.dataset.dur).textContent=t.value+' sem.'});
 document.addEventListener('change',e=>{
  const t=e.target,d=t.dataset;S.defer=true;try{
@@ -447,6 +513,7 @@ async function boot(){
  const{data:m,error:me}=await SB.from('membres').select('role').eq('user_id',session.user.id).maybeSingle();
  if(me||!m){await SB.auth.signOut();lock(true,me?'Connexion au serveur impossible, réessayez.':'Ce compte n’a pas accès au suivi.');return}
  S.role=m.role;S.db=DBA;lock(false);
+ try{const k='vuSess_'+S.role;S.since=localStorage.getItem(k)||new Date(Date.now()-864e5).toISOString();localStorage.setItem(k,new Date().toISOString())}catch(x){S.since=new Date(Date.now()-864e5).toISOString()}
  try{await loadAll()}catch(e){S.stale=true;S.loaded=true;render()}
  SB.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},pl=>{if(pl.new&&pl.new.collection){apply(pl.new);for(const k in AG)delete AG[k];render()}})
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'journal'},pl=>{const r=pl.new;if(!r||S.jr.some(x=>x.id===r.id))return;r.at=String(r.at).replace(' ','T').replace(/([+-]\d\d)$/,'$1:00');S.jr.unshift(r);
